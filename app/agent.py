@@ -1,4 +1,5 @@
 """LangGraph agent with Composio tools and a human approval gate before writes."""
+import logging
 import os
 from typing import Literal
 
@@ -12,6 +13,15 @@ from langchain_core.runnables import RunnableConfig
 
 from pipeline import drive_targets
 from app.local_files import LOCAL_READ_TOOLS, LOCAL_WRITE_TOOLS, list_files, make_local_tools
+
+log = logging.getLogger("agent")
+MODEL_TRIES = 3
+
+
+def is_model_error(e: Exception) -> bool:
+    """Azure OpenAI's 'The model was unable to complete inference due to an internal error' (400, model_error)."""
+    s = str(e).lower()
+    return "model_error" in s or "unable to complete inference" in s
 
 SYSTEM = """You are an assistant with access to the user's connected apps (Gmail, Google Drive) via Composio.
 - For Gmail/Drive actions, first call COMPOSIO_SEARCH_TOOLS to find the right tool and its schema, then run it with COMPOSIO_MULTI_EXECUTE_TOOL.
@@ -33,7 +43,8 @@ SYSTEM = """You are an assistant with access to the user's connected apps (Gmail
   * Every file (portfolio disclosure or factsheet) belongs to exactly ONE of the selected AMCs/SIFs: one call per
     file. With one selected, all files go to it. Otherwise match each file from the file name (e.g.
     "BNP Value Fund.xlsx" -> Baroda BNP Paribas, "Adithya Birla Value Fund" -> Aditya Birla, "Edelweiss Hybrid
-    Long Short Fund.xlsx" -> Altiva SIF, "SIF Platinum Monthly Portfolio.xlsx" -> Platinum SIF) or, if the name
+    Long Short Fund.xlsx" -> Altiva SIF, "SIF Platinum Monthly Portfolio.xlsx" -> Platinum SIF,
+    "MSIF Equity Long Short Fund.pdf" -> MSIF, Mahindra Manulife's SIF) or, if the name
     doesn't say, by reading the file. If a file can't be matched with confidence, or it matches one that isn't
     selected, upload the files you are sure of and ask the user about the rest instead of guessing.
   * Portfolio disclosures keep the file name. MF Factsheet is saved as "<AMC>.pdf"; SIF Factsheet as
@@ -105,7 +116,16 @@ def build_graph(llm, tools, checkpointer=None):
     model = llm.bind_tools(tools)
 
     def agent(state: MessagesState):
-        return {"messages": [model.invoke([SystemMessage(SYSTEM), *state["messages"]])]}
+        msgs = [SystemMessage(SYSTEM), *state["messages"]]
+        for attempt in range(MODEL_TRIES):
+            try:
+                return {"messages": [model.invoke(msgs)]}
+            except Exception as e:
+                # Azure OpenAI's 400 "model_error": the model produced something it could not return (usually a
+                # malformed tool call). It is not the request's fault and a second sample usually works.
+                if attempt == MODEL_TRIES - 1 or not is_model_error(e):
+                    raise
+                log.warning("Model error (attempt %d of %d), retrying: %s", attempt + 1, MODEL_TRIES, e)
 
     def route(state: MessagesState) -> Literal["review", "__end__"]:
         return "review" if getattr(state["messages"][-1], "tool_calls", None) else END

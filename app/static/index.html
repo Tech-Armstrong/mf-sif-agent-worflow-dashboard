@@ -33,6 +33,7 @@
   #files li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
   #files .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #files .size { color: var(--muted); font-size: 12px; }
+  #files li.hid-note { border-style: dashed; color: var(--muted); font-size: 12px; }
   .x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; }
   .x:hover { color: var(--bad); }
   .quick { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 6px; }
@@ -144,19 +145,20 @@
   .fs .t small { color: var(--muted); font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note { font-size: 13px; color: var(--muted); margin-top: 12px; }
   #tip { position: fixed; z-index: 50; pointer-events: none; background: var(--ink); color: var(--panel); font-size: 12px; padding: 6px 9px; border-radius: 6px; max-width: 320px; display: none; white-space: pre-line; }
-  .pz { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 14px; padding: 14px; align-items: start; }
-  @media (max-width: 800px) { .pz { grid-template-columns: 1fr; } }
+  /* one file at a time: its card on top, its parsed data below */
+  .pz { display: flex; flex-direction: column; gap: 14px; padding: 14px; }
   .pz-list { display: flex; flex-direction: column; gap: 8px; }
-  .pz-list h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); margin: 8px 0 0; }
-  .pf { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 4px; }
-  .pf.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-  .pf { grid-template-columns: minmax(0, 1fr); }
-  .pf .top { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; }
-  .pf .nm { max-width: 100%; overflow-wrap: anywhere; font-weight: 500; }
+  .pz-list h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); margin: 0; }
+  .pf { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; }
+  @media (max-width: 800px) { .pf { grid-template-columns: minmax(0, 1fr); } }
+  .pf-main { display: grid; gap: 4px; min-width: 0; }
+  .pf .top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+  .pf .nm { max-width: 100%; overflow-wrap: anywhere; font-weight: 600; font-size: 15px; }
   #pz-amc { max-width: 220px; }
+  #pz-file { max-width: 380px; }
   .pf small { color: var(--muted); font-size: 12px; }
   .pf small.err { color: var(--bad); }
-  .pf .acts { display: flex; gap: 6px; }
+  .pf .acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .pf .acts button { padding: 3px 10px; font-size: 12px; }
   .st { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 8px; white-space: nowrap; border: 1px solid var(--line); color: var(--muted); }
   .st.done { background: var(--good); border-color: var(--good); color: #fff; }
@@ -193,6 +195,23 @@
   .pz-head .seg.pz-mode button { padding: 6px 14px; }
   #pz-table[hidden] { display: none; }
   #pz-src[hidden] { display: none; }
+  /* Trace view: the factsheet agent's LangSmith runs */
+  .tr-run { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+  .tr-h { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+  .tr-h small, .tr-steps small { color: var(--muted); }
+  .tr-h a { font-size: 13px; white-space: nowrap; }
+  .tr-scores { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 4px; }
+  .tr-sc { font-size: 11px; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--line); color: var(--muted); cursor: default; }
+  .tr-sc.ok { color: var(--good); border-color: var(--good); }
+  .tr-sc.bad { color: var(--critical); border-color: var(--critical); }
+  .tr-steps { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 4px; font-size: 13px; }
+  .tr-k { font-weight: 600; }
+  .tr-tool summary { cursor: pointer; }
+  .tr-tool code { font-size: 12px; color: var(--muted); }
+  .tr-steps small.err { color: var(--bad); }
+  .tr-io { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 8px; }
+  @media (max-width: 800px) { .tr-io { grid-template-columns: 1fr; } }
+  .tr-io pre { max-height: 280px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin: 2px 0 0; }
   .sheet-tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
   .sheet-tabs button { padding: 4px 10px; font-size: 12px; }
   .sheet-tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -237,6 +256,7 @@
       <select id="pz-year" aria-label="Year"></select>
       <select id="pz-month" aria-label="Month"></select>
       <select id="pz-amc" aria-label="AMC"><option value="">All</option></select>
+      <select id="pz-file" aria-label="File" hidden></select>
       <button type="button" id="pz-refresh" style="margin-left:auto">Refresh</button>
     </div>
     <div class="pz">
@@ -337,10 +357,26 @@ function showPane(p) {
 document.querySelectorAll("#side-tabs button").forEach(b => b.onclick = () => showPane(b.dataset.p));
 try { showPane(localStorage.getItem("sidePane")); } catch { showPane("dest"); }
 
-function renderFiles(files) {
+let uploaded = null;  // this chat's files as the server lists them, each with the AMCs/SIFs its name points to
+function renderFiles(files) { uploaded = files; drawFiles(); }
+
+// Only the files for the AMCs/SIFs picked in Destination, plus files whose name names no AMC or SIF at all (the
+// agent matches those by contents). The agent's file list follows the same rule (local_files.for_selection).
+function drawFiles() {
+  if (!uploaded || !OPTS) return;
+  const chosen = new Set(picked()), inPool = new Set(pool());
+  const other = f => chosen.size > 0 && (f.amcs || []).length > 0 && !f.amcs.some(a => chosen.has(a));
+  const files = uploaded.filter(f => !other(f)), hidden = uploaded.filter(other);
   $("#file-count").textContent = files.length || "";
   const ul = $("#files"); ul.innerHTML = "";
-  if (!files.length) { ul.innerHTML = '<li style="justify-content:center;color:var(--muted)">No files yet</li>'; return; }
+  if (!files.length) ul.innerHTML = `<li style="justify-content:center;color:var(--muted)">${uploaded.length ? `No files for the selected ${mlabel()}s` : "No files yet"}</li>`;
+  if (hidden.length) {
+    // named by the current list's name where there is one ("Edelweiss" files: Altiva SIF under SIF types)
+    const label = f => { const n = f.amcs.filter(a => inPool.has(a)); return n.length ? n : f.amcs; };
+    const li = document.createElement("li"); li.className = "hid-note";
+    li.textContent = `${plural(hidden.length, "file")} for ${[...new Set(hidden.flatMap(label))].map(shortName).join(", ")} hidden: not selected in Destination.`;
+    ul.appendChild(li);
+  }
   for (const f of files) {
     const li = document.createElement("li");
     li.innerHTML = `<span class="name"></span><span class="size">${kb(f.size_bytes)}</span><button class="x" title="Remove">×</button>`;
@@ -462,7 +498,9 @@ function renderTypes() {
 function renderAmcs() {
   const q = $("#amc-q").value.toLowerCase();
   $("#amc-list").innerHTML = "";
-  for (const a of pool().filter(a => a.toLowerCase().includes(q))) {
+  // match the name or one of its keywords ("mahi" -> MSIF via "mahindra sif", "edel" -> Altiva SIF)
+  const hit = a => [a, ...((OPTS.keywords || {})[a] || [])].some(s => s.toLowerCase().includes(q));
+  for (const a of pool().filter(hit)) {
     const l = document.createElement("label");
     l.innerHTML = '<input type="checkbox"><span></span>';
     l.lastChild.textContent = a; l.firstChild.checked = sel.amcs.has(a);
@@ -482,6 +520,7 @@ function renderSelected() {
     $("#amc-chips").appendChild(c);
   }
   renderHint();
+  drawFiles();
 }
 function setCollapsed(c) {
   $("#view-upload").classList.toggle("collapsed", c);
@@ -650,14 +689,17 @@ function initParsed() {
   types();
   $("#pz-year").onchange = $("#pz-month").onchange = () => loadParsed();
   $("#pz-amc").onchange = () => { pz.amc = $("#pz-amc").value; if (pz.data) renderParsedList(pz.data); };
+  $("#pz-file").onchange = () => { pz.sel = $("#pz-file").value; if (pz.data) renderParsedList(pz.data); };
   $("#pz-refresh").onclick = () => loadParsed();
-  $("#pz-view").innerHTML = viewNote;
 }
 
 async function loadParsed(quiet = false) {
   clearTimeout(pz.timer);
   const seq = ++pz.seq;
-  if (!quiet) $("#pz-list").innerHTML = `<p class="dots" style="color:var(--muted)">Reading storage</p>`;
+  if (!quiet) {
+    $("#pz-list").innerHTML = `<p class="dots" style="color:var(--muted)">Reading storage</p>`;
+    showCurrent(null);  // the chosen file's data is read again once the list is back
+  }
   try {
     const q = new URLSearchParams({ doc_type: pz.doc_type, year: $("#pz-year").value, month: $("#pz-month").value });
     const d = await api("/api/parsed?" + q);
@@ -666,18 +708,19 @@ async function loadParsed(quiet = false) {
     // Poll while the portfolio file or its factsheet is parsing, only while this tab is open.
     const busy = f => pending(f.parse) || pending(f.factsheet);
     if (d.files.some(busy)) pz.timer = setTimeout(() => !$("#view-parsed").hidden && loadParsed(true), 4000);
-    // The open file finished parsing (itself or its factsheet): show the new result.
+    // The chosen file finished parsing (itself or its factsheet): show the new result, or why it failed.
     const sel = pz.sel && d.files.find(f => f.path === pz.sel);
-    if (quiet && sel && pz.selBusy && !busy(sel) && sel.parse && sel.parse.status === "done") showParsed(sel.path);
+    if (quiet && sel && pz.selBusy && !busy(sel)) showCurrent(sel, true);
     if (sel) pz.selBusy = busy(sel);
   } catch (e) {
     if (seq === pz.seq) $("#pz-list").innerHTML = `<div class="banner">Could not read storage: ${esc(e.message)}</div>`;
   }
 }
 
-const viewNote = `<p class="note">Choose a file to see its parsed JSON.</p>`;
 const plural = (n, w) => `${num(n, 0)} ${w}${n === 1 ? "" : "s"}`;
 const cr = v => v == null || v === "" ? "–" : `₹${num(v)} Cr`;
+// "2026-09" -> "Sep 2026"
+const ym = s => { const m = /^(\d{4})-(\d{2})/.exec(s || ""); return m ? `${"JanFebMarAprMayJunJulAugSepOctNovDec".substr((+m[2] - 1) * 3, 3)} ${m[1]}` : (s || ""); };
 
 function factsheetLine(fs, p, reads) {
   // About THIS file's fund: is it in a category the factsheet parser reads, and did the factsheet run cover it?
@@ -686,8 +729,16 @@ function factsheetLine(fs, p, reads) {
     return `<small class="fsl" title="The factsheet parser reads ${esc((reads || []).join(", "))}">Factsheet: not read for ${esc(cats.join(", "))} funds (no managers / AUM)</small>`;
   if (!fs) return `<small class="fsl">Factsheet: not uploaded</small>`;
   const st = fs.status;
-  if (st === "done" && p && p.status === "done" && (p.factsheet_categories || []).some(c => !(fs.categories || []).includes(c)) && fs.scope !== "all")
-    return `<small class="fsl err">Factsheet: parsed without this fund. Use Parse again → Factsheet</small>`;
+  // judged by the funds the factsheet result really has (found_categories), not by what was asked for
+  const has = fs.found_categories || (fs.scope === "all" ? null : fs.categories);
+  const gone = st === "done" && p && p.status === "done" && has ? (p.factsheet_categories || []).filter(c => !has.includes(c)) : [];
+  if (gone.length)
+    return (fs.categories || []).some(c => gone.includes(c)) || fs.scope === "all"
+      ? `<small class="fsl err" title="${esc(fs.path || "")}">Factsheet: ${esc(gone.join(", "))} fund not found in it (check the factsheet's index, see its result)</small>`
+      : `<small class="fsl err" title="${esc(fs.path || "")}">Factsheet: parsed without this fund. Use Parse again → Factsheet</small>`;
+  const om = st === "done" && fs.other_month;
+  if (om)  // e.g. ABSL's OCT factsheet reports AUM as on 30 Sep: managers still apply, this month's AUM is in the next one
+    return `<small class="fsl err" title="${esc(fs.path || "")}">Factsheet: managers read, but its AUM is for ${esc(ym(om.data))}, not ${esc(ym(om.want))}. Upload the ${esc(om.upload)} factsheet for ${esc(ym(om.want))} AUM</small>`;
   const txt = st === "stored" ? "not parsed yet"
     : pending(fs) ? `<span class="dots">${st === "queued" ? "queued" : "parsing"}</span>`
     : st === "done" ? `managers and AUM read${fs.portfolio_month ? ` · data for ${esc(fs.portfolio_month)}` : ""}`
@@ -703,10 +754,39 @@ function amcFilter(d) {
   const amcs = [...new Set(d.files.map(f => f.amc || ""))].filter(Boolean).sort((a, b) => a.localeCompare(b));
   if (pz.amc && !amcs.includes(pz.amc)) pz.amc = "";
   const all = TI(pz.doc_type).fund === "SIF" ? "All SIFs" : "All AMCs";
-  $("#pz-amc").innerHTML = `<option value="">${all} (${amcs.length})</option>` + amcs.map(a => `<option>${esc(a)}</option>`).join("");
+  setOptions($("#pz-amc"), `<option value="">${all} (${amcs.length})</option>` + amcs.map(a => `<option>${esc(a)}</option>`).join(""));
   $("#pz-amc").value = pz.amc || "";
   $("#pz-amc").hidden = amcs.length < 2;
   return pz.amc ? d.files.filter(f => (f.amc || "") === pz.amc) : d.files;
+}
+
+// Rebuilt only when the options change, so the 4-second refresh while a file parses doesn't close an open dropdown.
+function setOptions(sel, html) {
+  if (sel.dataset.opts !== html) { sel.innerHTML = html; sel.dataset.opts = html; }
+}
+
+// File dropdown: the files of the chosen AMC (or all, grouped by AMC); a status other than Parsed follows the name.
+function fileOptions(files, d) {
+  const tag = f => !f.parse ? (d.parseable ? " · not parsed" : "")
+    : f.parse.status === "done" ? "" : ` · ${(ST_LABEL[f.parse.status] || f.parse.status).toLowerCase()}`;
+  const opts = fs => fs.map(f => `<option value="${esc(f.path)}">${esc(f.name + tag(f))}</option>`).join("");
+  const groups = {};
+  for (const f of files) (groups[f.amc || ""] ||= []).push(f);
+  const g = Object.entries(groups);
+  setOptions($("#pz-file"), g.length > 1 ? g.map(([amc, fs]) => `<optgroup label="${esc(amc || "Other")}">${opts(fs)}</optgroup>`).join("") : opts(files));
+  $("#pz-file").value = pz.sel;
+}
+
+// The chosen file's parsed data under its card. Shown again only when the choice changes, or with force.
+function showCurrent(f, force = false) {
+  if (!f) { pz.shown = null; $("#pz-view").innerHTML = ""; return; }
+  if (!force && pz.shown === f.path) return;
+  pz.shown = f.path;
+  pz.selBusy = pending(f.parse) || pending(f.factsheet);
+  if (f.parse && !pending(f.parse)) return showParsed(f.path);
+  $("#pz-view").innerHTML = pending(f.parse)
+    ? `<p class="dots" style="color:var(--muted)">Parsing. The data shows here when it is done</p>`
+    : `<p class="note" style="margin-top:0">${pz.data && pz.data.parseable ? "Not parsed yet: use <b>Parse</b> above." : "Stored only."}</p>`;
 }
 
 function renderParsedList(d) {
@@ -714,36 +794,35 @@ function renderParsedList(d) {
   const files = amcFilter(d);
   if (d.backend === "local") h += `<div class="banner">Storage is a local folder: set <b>AZURE_STORAGE_CONNECTION_STRING</b> to use Azure Blob Storage.</div>`;
   if (!d.parseable) h += `<p class="note" style="margin-top:0">There is no parser for ${esc(pz.doc_type)} yet. These files are stored only.</p>`;
-  if (!d.files.length) {
+  $("#pz-file").hidden = !files.length;
+  if (!files.length) {
     h += `<p class="note" style="margin-top:0">Nothing stored for <b>${esc(d.prefix)}</b> yet. Files are stored here, and parsed, when they are uploaded to Drive from the Upload tab.</p>`;
-    $("#pz-list").innerHTML = h; return;
+    $("#pz-list").innerHTML = h; showCurrent(null); return;
   }
-  const groups = {};
-  for (const f of files) (groups[f.amc || ""] ||= []).push(f);
-  for (const [amc, files] of Object.entries(groups)) {
-    if (amc) h += `<h3>${esc(amc)}</h3>`;
-    for (const f of files) {
-      const p = f.parse, st = p ? p.status : "none", busy = pending(p) || pending(f.factsheet);
-      const info = !p ? (d.parseable ? "Not parsed" : "Stored")
-        : st === "done" ? `${plural(p.funds, "fund")} · ${num(p.holdings_count, 0)} holdings · sum check ${esc(p.pct_status || "–")}`
-        : st === "failed" ? esc(p.error || "Failed") : "";
-      h += `<div class="pf${f.path === pz.sel ? " sel" : ""}" data-path="${esc(f.path)}">
-        <div class="top"><span class="nm" title="${esc(f.name)}">${esc(f.name)}</span>${p ? `<span class="st ${esc(st)}${pending(p) ? " dots" : ""}">${ST_LABEL[st] || esc(st)}</span>` : ""}</div>
-        ${info ? `<small class="${st === "failed" ? "err" : ""}">${info}</small>` : ""}
-        ${"factsheet" in f ? factsheetLine(f.factsheet, p, d.factsheet_reads) : ""}
-        <div class="acts">${p && !pending(p) ? `<button type="button" data-act="view">View</button>` : ""}
-          ${d.parseable && !busy ? `<button type="button" data-act="ask">${p ? "Parse again" : "Parse"}</button>` : ""}</div>
-        <div class="acts ask" hidden><span>Parse again:</span>
-          <button type="button" data-what="portfolio" title="This Excel file: holdings">Portfolio</button>
-          <button type="button" data-what="factsheet" ${f.factsheet ? "" : "disabled"} title="${f.factsheet ? `${esc(amc)}'s factsheet: fund managers and AUM` : "No factsheet of this AMC is stored for this month or the next"}">Factsheet</button>
-          <button type="button" data-what="both" ${f.factsheet ? "" : "disabled"}>Both</button>
-          <button type="button" data-act="cancel">Cancel</button></div></div>`;
-    }
-  }
+  // Only the chosen file's card; the File dropdown picks another. A choice not in this list falls back to its first file.
+  if (!files.some(f => f.path === pz.sel)) pz.sel = files[0].path;
+  fileOptions(files, d);
+  const f = files.find(x => x.path === pz.sel), amc = f.amc || "";
+  const p = f.parse, st = p ? p.status : "none", busy = pending(p) || pending(f.factsheet);
+  const info = !p ? (d.parseable ? "Not parsed" : "Stored")
+    : st === "done" ? `${plural(p.funds, "fund")} · ${num(p.holdings_count, 0)} holdings · sum check ${esc(p.pct_status || "–")}`
+    : st === "failed" ? esc(p.error || "Failed") : "";
+  if (amc) h += `<h3>${esc(amc)}</h3>`;
+  h += `<div class="pf" data-path="${esc(f.path)}">
+    <div class="pf-main">
+      <div class="top"><span class="nm" title="${esc(f.name)}">${esc(f.name)}</span>${p ? `<span class="st ${esc(st)}${pending(p) ? " dots" : ""}">${ST_LABEL[st] || esc(st)}</span>` : ""}</div>
+      ${info ? `<small class="${st === "failed" ? "err" : ""}">${info}</small>` : ""}
+      ${"factsheet" in f ? factsheetLine(f.factsheet, p, d.factsheet_reads) : ""}
+    </div>
+    <div class="acts">${d.parseable && !busy ? `<button type="button" data-act="ask">${p ? "Parse again" : "Parse"}</button>` : ""}</div>
+    <div class="acts ask" hidden><span>Parse again:</span>
+      <button type="button" data-what="portfolio" title="This Excel file: holdings">Portfolio</button>
+      <button type="button" data-what="factsheet" ${f.factsheet ? "" : "disabled"} title="${f.factsheet ? `${esc(amc)}'s factsheet: fund managers and AUM` : "No factsheet of this AMC is stored for this month or the next"}">Factsheet</button>
+      <button type="button" data-what="both" ${f.factsheet ? "" : "disabled"}>Both</button>
+      <button type="button" data-act="cancel">Cancel</button></div></div>`;
   $("#pz-list").innerHTML = h;
   $("#pz-list").querySelectorAll(".pf button").forEach(b => b.onclick = async () => {
     const card = b.closest(".pf"), path = card.dataset.path, ask = card.querySelector(".ask");
-    if (b.dataset.act === "view") return showParsed(path);
     if (b.dataset.act === "ask" || b.dataset.act === "cancel") {
       const open = b.dataset.act === "ask";
       ask.hidden = !open; card.querySelector(".acts:not(.ask)").hidden = open;
@@ -754,8 +833,7 @@ function renderParsedList(d) {
     ask.querySelectorAll("button").forEach(x => x.disabled = true);
     try {
       await api("/api/parsed/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, what }) });
-      pz.sel = path; pz.selBusy = true;
-      document.querySelectorAll(".pf").forEach(x => x.classList.toggle("sel", x.dataset.path === path));
+      pz.sel = pz.shown = path; pz.selBusy = true;
       const t = { portfolio: "the portfolio file (about 20 seconds)", factsheet: "the factsheet (a few minutes)", both: "the portfolio file, then the factsheet (a few minutes)" }[what];
       $("#pz-view").innerHTML = `<p class="dots" style="color:var(--muted)">Parsing ${t}${d.runner === "queue" ? ", plus up to a minute for the parse job to start" : ""}</p>`;
       loadParsed(true);
@@ -764,6 +842,7 @@ function renderParsedList(d) {
       $("#pz-view").innerHTML = `<div class="banner">${esc(e.message)}</div>`;
     }
   });
+  showCurrent(f);
 }
 
 function holdingsTable(rows) {
@@ -777,22 +856,18 @@ const smallTable = (heads, rows) => `<div class="h-wrap mini"><table class="h-t"
 const tile = (k, v, color) => `<div class="tile"><div class="k">${k}</div><div class="v"${color ? ` style="color:${color}"` : ""}>${v}</div></div>`;
 const fundBox = (open, title, sub, body) => `<details class="fund"${open ? " open" : ""}><summary class="fund-h"><span>${esc(title)} <small>${sub}</small></span></summary>${body}</details>`;
 
-const MODE_LABEL = { table: "Table", json: "JSON", excel: "Excel", pdf: "PDF" };
+const MODE_LABEL = { table: "Table", json: "JSON", excel: "Excel", pdf: "PDF", trace: "Trace" };
 
-function viewerHead(title, sub, acts, modes) {
-  return `<div class="pz-head"><div><h3>${esc(title)}</h3><small style="color:var(--muted)">${esc(sub)}</small></div>
+// the file's name is on its card above; this line holds where it is stored and the view switch
+function viewerHead(sub, acts, modes) {
+  return `<div class="pz-head"><small style="color:var(--muted);word-break:break-all">${esc(sub)}</small>
     <div class="acts">${modes && modes.length > 1 ? `<div class="seg pz-mode" id="pz-mode" style="grid-template-columns:repeat(${modes.length},auto)">${
       modes.map(m => `<button type="button" data-m="${m}">${MODE_LABEL[m]}</button>`).join("")}</div>` : ""}
-    ${acts}<button type="button" id="pz-close" title="Close">Close</button></div></div>`;
+    ${acts}</div></div>`;
 }
 
 // src: {excel: path of the uploaded workbook, pdf: path of the factsheet PDF, pdfPage: async () => page number}
 function wireViewer(raw, src = {}) {
-  $("#pz-close").onclick = () => {
-    pz.sel = null; pz.selStatus = null;
-    document.querySelectorAll(".pf.sel").forEach(x => x.classList.remove("sel"));
-    $("#pz-view").innerHTML = viewNote;
-  };
   const mode = $("#pz-mode");
   if (!mode) return;
   const modes = [...mode.querySelectorAll("button")].map(b => b.dataset.m);
@@ -805,9 +880,10 @@ function wireViewer(raw, src = {}) {
     if (m === "json" && pre && !pre.textContent) pre.textContent = JSON.stringify(raw, null, 2);
     if (pre) pre.hidden = m !== "json";
     $("#pz-table").hidden = m !== "table";
-    box.hidden = m !== "excel" && m !== "pdf";
+    box.hidden = !["excel", "pdf", "trace"].includes(m);
     if (m === "excel") showExcel(box, src.excel);
     if (m === "pdf") showPdf(box, src.pdf, src.pdfPage);
+    if (m === "trace") showTrace(box, src.trace);
   };
   mode.querySelectorAll("button").forEach(b => b.onclick = () => set(b.dataset.m));
   set(pz.mode || "table");
@@ -848,9 +924,56 @@ async function showPdf(box, path, pageFn) {
     <iframe class="pdf" src="${url}" title="Factsheet PDF"></iframe>`;
 }
 
+// The factsheet agent's LangSmith trace for this file's fund(s): each extraction run with its rubric scores, and
+// its steps (model calls, and the tools it used with their input and output). t: {factsheet, codes}.
+async function showTrace(box, t) {
+  const key = `trace:${t.factsheet}:${t.codes.join(",")}`;
+  if (box.dataset.shown === key) return;
+  box.dataset.shown = key;
+  box.innerHTML = `<p class="dots" style="color:var(--muted)">Reading the trace from LangSmith</p>`;
+  let d;
+  try { d = await api("/api/parsed/trace?" + new URLSearchParams({ factsheet: t.factsheet, codes: t.codes.join(",") })); }
+  catch (e) { if (box.dataset.shown === key) { box.innerHTML = `<div class="banner">${esc(e.message)}</div>`; box.dataset.shown = ""; } return; }
+  if (box.dataset.shown !== key) return;
+  if (!d.enabled) {
+    box.innerHTML = `<p class="note" style="margin-top:0">LangSmith is not set up for this app. Set ${d.settings.map(s => `<b>${esc(s)}</b>`).join(", ")}
+      (as in Historical-Scheme-Portfolio); factsheets parsed after that are traced, and their traces show here.</p>`;
+    return;
+  }
+  if (!d.runs.length) {
+    box.dataset.shown = "";  // looked up again next time: LangSmith may still be saving it
+    box.innerHTML = `<p class="note" style="margin-top:0">${esc(d.note || `No trace of this fund in the factsheet's last parse (${new Date(d.parsed_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}). It was parsed before tracing was turned on, or LangSmith is still saving it: parse the factsheet again, or look again in a minute.`)}</p>`;
+    return;
+  }
+  const when = s => new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+  const per = {};
+  for (const x of d.runs) (per[x.scheme_code] ||= []).push(x);
+  const score = s => {
+    const cls = s.score === 1 ? "ok" : s.score === 0 ? "bad" : "";
+    const v = s.score === 1 ? "✓" : s.score === 0 ? "✕" : esc(String(s.score ?? "–"));
+    return `<span class="tr-sc ${cls}" title="${esc(s.comment || s.key)}">${esc(s.key.replace(/_/g, " "))} ${v}</span>`;
+  };
+  const step = s => s.type === "tool"
+    ? `<li class="tr-tool"><details><summary><span class="tr-k">${esc(s.name)}</span> <code>${esc((s.input || "").split("\n").join(" ").slice(0, 70))}</code>
+         <small>${s.seconds ?? "–"} s</small>${s.error ? ` <small class="err">${esc(s.error)}</small>` : ""}</summary>
+         <div class="tr-io"><div><small>Input</small><pre>${esc(s.input || "(none)")}</pre></div><div><small>Output</small><pre>${esc(s.output || "(none)")}</pre></div></div></details></li>`
+    : `<li class="tr-llm"><span class="tr-k">${s.type === "llm" ? "Model" : esc(s.name)}</span> <small>${s.seconds ?? "–"} s${s.tokens ? ` · ${num(s.tokens, 0)} tokens` : ""}</small>${s.error ? ` <small class="err">${esc(s.error)}</small>` : ""}</li>`;
+  let h = `<p class="note" style="margin:0 0 8px">The factsheet agent's runs in the parse of ${esc(d.factsheet.split("/").pop())} on ${esc(when(d.parsed_at))}.
+    Click a tool to see what it was given and what it returned.</p>`;
+  for (const runs of Object.values(per)) runs.forEach((x, i) => {
+    h += `<div class="tr-run"><div class="tr-h"><div><b>${esc(x.fund || x.scheme_code)}</b>
+        <small>· ${esc(x.category || "")} · ${esc(when(x.start_time))} · ${x.seconds ?? "–"} s${x.tokens ? ` · ${num(x.tokens, 0)} tokens` : ""}${runs.length > 1 ? ` · run ${i + 1} of ${runs.length}` : ""}</small></div>
+        ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Open in LangSmith</a>` : ""}</div>
+      ${x.status === "error" ? `<div class="banner">${esc(x.error || "This run failed.")}</div>` : ""}
+      ${x.scores.length ? `<div class="tr-scores">${x.scores.slice().sort((a, b) => a.key.localeCompare(b.key)).map(score).join("")}</div>` : ""}
+      ${x.steps.length ? `<ol class="tr-steps">${x.steps.map(step).join("")}</ol>`
+        : `<p class="note" style="margin:6px 0 0">No model call in this run: the answer came from an earlier run's cache.</p>`}</div>`;
+  });
+  box.innerHTML = h;
+}
+
 async function showParsed(path) {
-  pz.sel = path;
-  document.querySelectorAll(".pf").forEach(x => x.classList.toggle("sel", x.dataset.path === path));
+  pz.sel = pz.shown = path;
   $("#pz-view").innerHTML = `<p class="dots" style="color:var(--muted)">Loading</p>`;
   let r;
   try { r = await api("/api/parsed/result?" + new URLSearchParams({ path })); }
@@ -890,9 +1013,17 @@ async function showParsed(path) {
     const hit = (fsr.rows || []).find(x => isFs || codes.has(String(x.scheme_code)));
     return hit && hit.pdf_pages ? parseInt(String(hit.pdf_pages).split(",")[0]) : null;
   };
-  const modes = [...(done ? ["table", "json"] : ["table"]), ...(src.excel ? ["excel"] : []), ...(src.pdf ? ["pdf"] : [])];
+  // the MF factsheet agent's LangSmith runs for this file's funds, from the factsheet's last parse
+  if (done && !isFs && TI(pz.doc_type).fund === "MF" && row.factsheet && row.factsheet.path && row.factsheet.status === "done") {
+    const codes = new Set();
+    for (const cats of Object.values((merged ? mg.merged : r.holdings) || {})) for (const fs of Object.values(cats)) for (const f of fs)
+      if (f.scheme_amfi_code) codes.add(String(f.scheme_amfi_code));
+    if (codes.size) src.trace = { factsheet: row.factsheet.path, codes: [...codes] };
+  }
+  const modes = [...(done ? ["table", "json"] : ["table"]), ...(src.excel ? ["excel"] : []), ...(src.pdf ? ["pdf"] : []),
+    ...(src.trace ? ["trace"] : [])];
 
-  let h = viewerHead(path.split("/").pop(), path,
+  let h = viewerHead(path,
     done ? `<a href="/api/parsed/${merged ? "merged/" : ""}download?${q}">Download JSON</a>` : "", modes);
   h += `<div id="pz-table">`;
   if (!done) {
@@ -1006,6 +1137,10 @@ function portfolioBody(r, merged, fsx) {
     ${tile("Sum to 100% NAV", esc(r.pct_status || "–"), r.pct_status === "OK" ? "var(--good)" : "var(--critical)")}
     ${one ? tile("AUM", one.aum != null ? `₹${num(one.aum)} <small>Cr</small>` : "–") : tile("Parse time", `${num(r.seconds, 0)} <small>s</small>`)}</div>`;
   if (!merged) h += `<p class="note" style="margin-top:0">Fund managers and AUM appear here once this AMC's factsheet is parsed.</p>`;
+  const fsRow = ((pz.data || {}).files || []).find(f => f.path === r.source);
+  const om = fsRow && fsRow.factsheet && fsRow.factsheet.status === "done" && fsRow.factsheet.other_month;
+  if (merged && om && funds.some(x => x.aum == null))
+    h += `<p class="note" style="margin-top:0">No AUM for ${esc(ym(om.want))}: the stored factsheet reports ${esc(ym(om.data))} (this AMC prints the month before). Upload the <b>${esc(om.upload)}</b> factsheet, or enter it with <b>Edit managers and AUM</b>.</p>`;
   if ((ck.unclassified_rows || []).length) h += `<p class="note" style="margin-top:0">${ck.unclassified_rows.length} row(s) matched no rule and were left out (<a href="/api/parsed/download?${new URLSearchParams({ path: r.source })}">parser output</a>, checks.unclassified_rows).</p>`;
   for (const x of funds) {
     let body = editBlock(x, fsx);

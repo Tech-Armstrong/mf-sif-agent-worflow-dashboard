@@ -36,9 +36,10 @@ import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 
-from pipeline import blob_store, drive_targets
+from pipeline import blob_store, drive_targets, traces
 
 HERE = Path(__file__).resolve().parents[1]  # repo root
 HIST = HERE / "parsers" / "historical"
@@ -60,7 +61,10 @@ EXCEL = (".xls", ".xlsx", ".xlsm", ".xlsb")
 # The parser looks up the AMC by its folder name (AMC_STD in mf_portfolio_parser.py). Names that differ:
 PARSER_AMC_FOLDER = {"Motilal Oswal Mutual Fund": "Motilal Mutual Fund"}
 
-RUNNER = os.getenv("PARSE_RUNNER", "inline").strip().lower()
+# Unset: the queue when this is the app on Azure Container Apps (which sets CONTAINER_APP_NAME) with Azure storage,
+# so a missing setting can't make the app parse by itself; inline otherwise (local).
+RUNNER = (os.getenv("PARSE_RUNNER") or ("queue" if os.getenv("CONTAINER_APP_NAME")
+                                        and os.getenv("AZURE_STORAGE_CONNECTION_STRING") else "inline")).strip().lower()
 QUEUES = {PORTFOLIO: os.getenv("PORTFOLIO_QUEUE", "parse-portfolio"),
           FACTSHEET: os.getenv("FACTSHEET_QUEUE", "parse-factsheet")}
 TIMEOUT_S = {PORTFOLIO: int(os.getenv("PARSE_TIMEOUT_S", "600")),
@@ -97,6 +101,20 @@ EXIT_COLUMNS = ["scheme_code", "scheme_name", "fund_manager", "exit_date", "fact
 
 _pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="parse")  # inline: one at a time, parsers are heavy
 _merge_lock = threading.Lock()
+
+
+@lru_cache(maxsize=1)
+def _factsheets_to_queue() -> bool:
+    """Inline runner: send factsheets to the Azure job instead when FACTSHEET_PYTHON can't run the parser (no
+    docling, e.g. the app's own image) and the archive is in Azure, where the parse-factsheet job reads its queue."""
+    if blob_store.enabled_backend() != "azure":
+        return False
+    try:
+        rc = subprocess.run([FACTSHEET_PYTHON, "-c", "import docling, pypdfium2"], capture_output=True,
+                            timeout=120).returncode
+    except (OSError, subprocess.TimeoutExpired):
+        rc = 1
+    return rc != 0
 
 
 def _now() -> str:
@@ -139,7 +157,7 @@ def _update_index(source: str, entry: dict) -> None:
 def _summary(result: dict) -> dict:
     keys = ("status", "kind", "started_at", "finished_at", "seconds", "error", "warning", "funds",
             "holdings_count", "pct_status", "managers", "portfolio_month", "scope", "categories",
-            "missing_manager", "missing_aum", "retried")
+            "found_categories", "missing_manager", "missing_aum", "retried")
     return {k: result[k] for k in keys if result.get(k) is not None}
 
 
@@ -182,11 +200,18 @@ def queue(source: str, scope: str = "uploaded", force: bool = False, only: list[
     if only:
         last = (blob_store.get_json(_index_path(source)) or {}).get(source) or {}
         last = last.get("previous") if last.get("status") in ("queued", "running") else last
-        entry["only"] = only
         if last and last.get("status") == "done":
+            entry["only"] = only
             entry["previous"] = {k: v for k, v in last.items() if k != "previous"}
+        else:
+            # no good result whose other funds could be kept (never parsed, or the last run failed):
+            # parse every uploaded fund, not just this file's, or the rest would be left with nothing
+            only = None
+    via_queue = RUNNER == "queue" or (info["kind"] == FACTSHEET and RUNNER == "inline" and _factsheets_to_queue())
+    if via_queue:
+        entry["via"] = "queue"
     _update_index(source, entry)
-    if RUNNER == "queue":
+    if via_queue:
         blob_store.queue_client(QUEUES[info["kind"]]).send_message(
             json.dumps({"source": source, "scope": scope, "force": bool(force), "only": only}))
     else:
@@ -409,7 +434,7 @@ def _missing(rows: list[dict]) -> set[str]:
             or not next(r for r in rows if r["scheme_code"] == c).get("aum_month_end_cr")}
 
 
-def _retry_missing(rows, parser, details, tmp, hide, time_left):
+def _retry_missing(rows, parser, details, tmp, hide, time_left, env):
     """Second pass for funds the first pass left without a manager or AUM: the LLM is asked again
     (--force-llm, not its cached answer) with more reasoning effort, for those funds' categories only.
     A fund's rows are replaced only when the second pass found more."""
@@ -418,7 +443,7 @@ def _retry_missing(rows, parser, details, tmp, hide, time_left):
         return rows, None
     cats = sorted({r["category"] for r in rows if r["scheme_code"] in missing})
     log, rc = _exec(parser + [a for c in cats for a in ("--category", c)] + ["--force-llm"], tmp, int(time_left),
-                    {**_factsheet_env(), "FACTSHEET_LLM_REASONING_EFFORT": RETRY_EFFORT}, hide)
+                    {**env, "FACTSHEET_LLM_REASONING_EFFORT": RETRY_EFFORT}, hide)
     again = _read_csv(details) if rc == 0 else []
     score = lambda rs: (any(r.get("fund_manager") for r in rs), bool(rs and rs[0].get("aum_month_end_cr")))
     fixed = []
@@ -432,9 +457,11 @@ def _retry_missing(rows, parser, details, tmp, hide, time_left):
     return rows, {"funds": names, "fixed": sorted(fixed), "effort": RETRY_EFFORT, "ok": rc == 0}
 
 
-def _factsheet_env() -> dict:
-    """factsheet_parser.py reads API_KEY / endpoint / deployment_name; map the app's Azure OpenAI settings."""
-    env = {}
+def _factsheet_env(trace: bool = False) -> dict:
+    """factsheet_parser.py reads API_KEY / endpoint / deployment_name; map the app's Azure OpenAI settings.
+    trace: LangSmith tracing on, when it is set up (pipeline/traces.py). Only the MF parser traces its funds as runs
+    the Parsed tab can find, so only it gets this."""
+    env = traces.parser_env() if trace else {}
     for theirs, ours in (("API_KEY", "AZURE_OPENAI_API_KEY"), ("endpoint", "AZURE_OPENAI_ENDPOINT"),
                          ("deployment_name", "FACTSHEET_DEPLOYMENT")):
         val = os.getenv(theirs) or os.getenv(ours) or (os.getenv("AZURE_OPENAI_DEPLOYMENT") if theirs == "deployment_name" else None)
@@ -475,10 +502,13 @@ def _parse_factsheet(source: str, info: dict, result: dict, tmp: Path, scope: st
     cat_args = []
     prev = (blob_store.get_json(blob_store.parsed_path(source)) or {}) if only else {}
     prev = prev if prev.get("status") == "done" else {}
+    if only and not prev.get("rows"):
+        only = None  # nothing to keep the other funds from (queue() normally sees to this): parse them all
+        result.pop("only", None)
     if only:
         # one portfolio file's funds; the other funds' rows come from the last result (below)
-        if prev.get("categories"):
-            result.update(categories=sorted(set(prev["categories"]) | set(only)), categories_from=prev.get("categories_from"))
+        before = prev.get("categories") or {r.get("category") for r in prev["rows"] if r.get("category")}
+        result.update(categories=sorted(set(before) | set(only)), categories_from=prev.get("categories_from"))
         result["only"] = only
         cat_args = [a for c in only for a in ("--category", c)]
     elif scope != "all":
@@ -518,8 +548,9 @@ def _parse_factsheet(source: str, info: dict, result: dict, tmp: Path, scope: st
     parser = [FACTSHEET_PYTHON, fdir / "factsheet_parser.py", "--year", year, "--month", mon]
     hide = [repo / "excel" / "factsheets", repo]
     t_start = time.monotonic()
+    fenv = _factsheet_env(trace=not sif)
     log, rc = _exec(parser + cat_args + (["--force-llm"] if force else []), tmp, TIMEOUT_S[FACTSHEET],
-                    {**_factsheet_env(), "FACTSHEET_LLM_REASONING_EFFORT": FIRST_EFFORT}, hide)
+                    {**fenv, "FACTSHEET_LLM_REASONING_EFFORT": FIRST_EFFORT}, hide)
     details = outdir / "fund_details.csv"
     failed = [ln.strip() for ln in log.splitlines() if "! FAILED" in ln]
     if rc != 0 or failed or not details.is_file():
@@ -535,7 +566,7 @@ def _parse_factsheet(source: str, info: dict, result: dict, tmp: Path, scope: st
     rows = _read_csv(details)
     model_off = next((ln.strip() for ln in log.splitlines() if "model off" in ln), None)
     if rows and not model_off:
-        rows, retried = _retry_missing(rows, parser, details, tmp, hide, TIMEOUT_S[FACTSHEET] - (time.monotonic() - t_start))
+        rows, retried = _retry_missing(rows, parser, details, tmp, hide, TIMEOUT_S[FACTSHEET] - (time.monotonic() - t_start), fenv)
         if retried:
             result["retried"] = retried
     index_md = (outdir / "index.md").read_text(encoding="utf-8") if (outdir / "index.md").is_file() else ""
@@ -595,7 +626,13 @@ def _parse_factsheet(source: str, info: dict, result: dict, tmp: Path, scope: st
         warning=(model_off.lstrip("! ") if model_off else None) or (f"Exit dates not read: {_tail(elog, 3)}" if erc else None),
         rows=rows, exits=exits, index_md=index_md[:20000],
         edited=sorted({r["scheme_code"] for r in rows if r.get("aum_check") == "edited"}),
+        found_categories=_found(rows),
     )
+
+
+def _found(rows: list[dict]) -> list[str]:
+    """Categories a factsheet result has a fund for: what the Parsed tab checks each portfolio file against."""
+    return sorted({r["category"] for r in rows if r.get("category")})
 
 
 # ---------- read ----------
@@ -606,7 +643,7 @@ def _fresh(source: str, entry: dict | None) -> dict | None:
         return entry
     kind = entry.get("kind") or KIND.get(describe(source)["doc_type"]) or PORTFOLIO
     limit = TIMEOUT_S[kind] + 300
-    if entry["status"] == "queued" and RUNNER == "queue":
+    if entry["status"] == "queued" and (RUNNER == "queue" or entry.get("via") == "queue"):
         limit = QUEUED_STALE_S
     try:
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(entry["started_at"])).total_seconds()
@@ -685,19 +722,34 @@ def month_listing(doc_type: str, year, month: str) -> dict:
         cands = _factsheet_candidates(info)
         if cands:
             row["factsheet"] = None
+            want = f"{info['year']}-{MONTH_NUM[info['month']]:02d}"  # the month this portfolio reports
+            found = []
             for fs in cands:
                 ip = _index_path(fs)
                 if ip not in fs_idx:
                     fs_idx[ip] = blob_store.get_json(ip) or {}
                 if fs in fs_idx[ip]:
-                    entry = _fresh(fs, fs_idx[ip][fs]) or {}
+                    raw = fs_idx[ip][fs]
+                    if raw.get("status") == "done" and "found_categories" not in raw:
+                        # parsed before found_categories was recorded: read it once and keep it in the index
+                        raw["found_categories"] = _found((blob_store.get_json(blob_store.parsed_path(fs)) or {}).get("rows") or [])
+                        try:
+                            _update_index(fs, raw)
+                        except Exception:
+                            pass
+                    entry = _fresh(fs, raw) or {}
                     # re-parsing another file's funds only: this file keeps the last result
                     if (entry.get("status") in ("queued", "running") and entry.get("only") and entry.get("previous")
                             and not (set((p or {}).get("factsheet_categories") or [])
                                      or set(_file_categories(f["path"]))) & set(entry["only"])):
                         entry = entry["previous"]
-                    row["factsheet"] = {"path": fs, **entry}
-                    break
+                    found.append({"path": fs, **entry})
+            # the factsheet whose data is for this month (ABSL's OCT factsheet reports 30 Sep: NOV's has October)
+            row["factsheet"] = next((e for e in found if e.get("portfolio_month") == want), found[0] if found else None)
+            fsr = row["factsheet"]
+            if fsr and fsr.get("status") == "done" and fsr.get("portfolio_month") and fsr["portfolio_month"] != want:
+                ny, nm = _shift(info["year"], info["month"], 1)
+                fsr["other_month"] = {"data": fsr["portfolio_month"], "want": want, "upload": f"{nm} {ny}"}
             if row["factsheet"] is None:  # stored but never parsed (or not stored at all)
                 fs = next((c for c in cands if blob_store.version(c)), None)
                 row["factsheet"] = {"path": fs, "status": "stored"} if fs else None
@@ -785,7 +837,8 @@ def _store_factsheet_rows(source: str, r: dict, rows: list[dict]) -> dict:
              missing_manager=[first[c]["scheme_name"] for c in codes
                               if not any(x.get("fund_manager") for x in rows if x["scheme_code"] == c)],
              missing_aum=[first[c]["scheme_name"] for c in codes if not first[c].get("aum_month_end_cr")],
-             edited=sorted({x["scheme_code"] for x in rows if x.get("aum_check") == "edited"}))
+             edited=sorted({x["scheme_code"] for x in rows if x.get("aum_check") == "edited"}),
+             found_categories=_found(rows))
     blob_store.put_json(blob_store.parsed_path(source), r)
     _update_index(source, _summary(r))
     house = sif_house(Path(info["name"]).stem) if info["fund"] == "SIF" else Path(info["name"]).stem

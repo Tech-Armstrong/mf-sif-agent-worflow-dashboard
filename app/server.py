@@ -4,6 +4,7 @@
     open http://127.0.0.1:8000
 """
 import io
+import logging
 import mimetypes
 import os
 import threading
@@ -12,15 +13,18 @@ from urllib.parse import quote
 from functools import lru_cache
 from pathlib import Path
 
+from datetime import datetime, timezone
+
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
 from langchain_core.messages import HumanMessage
 from langgraph.types import Command
 from pydantic import BaseModel
 
 from app import local_files
-from app.agent import make_agent
-from pipeline import blob_store, drive_targets, parse_jobs
+from app.agent import is_model_error, make_agent
+from pipeline import blob_store, drive_targets, parse_jobs, traces
 
 USER_ID = os.getenv("AGENT_USER_ID", "techops")  # Composio user whose Google account is connected
 STATIC = Path(__file__).parent / "static"
@@ -28,6 +32,8 @@ STATIC = Path(__file__).parent / "static"
 drive_targets.configure(USER_ID)  # coverage can be opened before the agent is built
 app = FastAPI(title="Drive upload agent")
 _locks: dict[str, threading.Lock] = {}
+_selection: dict[str, dict] = {}  # thread -> the page's last AMCs/SIFs: the agent lists only their files
+log = logging.getLogger("app")
 
 
 @lru_cache(maxsize=1)
@@ -40,7 +46,7 @@ def _lock(thread_id: str) -> threading.Lock:
 
 
 def _cfg(thread_id: str) -> dict:
-    return {"configurable": {"thread_id": thread_id}}
+    return {"configurable": {"thread_id": thread_id, **_selection.get(thread_id, {})}}
 
 
 def _reply(result: dict) -> dict:
@@ -65,11 +71,15 @@ class ChatIn(BaseModel):
     settings: Settings | None = None
 
 
+def _picked(s: Settings) -> list[str]:
+    return [a for a in s.amcs if a in drive_targets.managers_for(s.doc_type)]
+
+
 def _with_settings(message: str, s: Settings | None) -> str:
     if not s:
         return message
     sif = drive_targets.DOC_TYPES.get(s.doc_type, {}).get("managers") == "sif"
-    amcs = [a for a in s.amcs if a in drive_targets.managers_for(s.doc_type)]
+    amcs = _picked(s)
     head = (f"[Upload settings: Type={s.doc_type or 'not chosen'}; Year={s.year or 'not chosen'}; "
             f"Month={s.month or 'not chosen'}; {'SIFs' if sif else 'AMCs'}={amcs or 'none selected'}]")
     return f"{head}\n{message}"
@@ -202,6 +212,33 @@ def _cell(v) -> str:
     if hasattr(v, "isoformat"):
         return v.isoformat()[:10]
     return str(v)
+
+
+@app.get("/api/parsed/trace")
+async def parsed_trace(factsheet: str, codes: str):
+    """The factsheet agent's LangSmith runs for these funds (scheme codes, comma-separated) in the MF factsheet's last
+    parse: each with its model and tool steps and rubric scores."""
+    if not traces.enabled():
+        return {"enabled": False, "settings": list(traces.SETTINGS)}
+    try:
+        info = parse_jobs.describe(factsheet)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if info["kind"] != parse_jobs.FACTSHEET or info["fund"] != "MF":
+        raise HTTPException(400, "Traces are kept for MF factsheets only.")
+    r = await run_in_threadpool(blob_store.get_json, blob_store.parsed_path(blob_store.clean_path(factsheet))) or {}
+    if not r.get("started_at"):
+        return {"enabled": True, "runs": [], "note": "This factsheet has not been parsed yet."}
+    start = datetime.fromisoformat(r["started_at"])
+    end = datetime.fromisoformat(r["finished_at"]) if r.get("finished_at") else datetime.now(timezone.utc)
+    wanted = {c.strip() for c in codes.split(",") if c.strip()}
+    try:
+        runs = await traces.fund_traces(start, end, wanted, info["year"], info["month"])
+    except Exception as e:
+        log.exception("Reading LangSmith traces for %s failed", factsheet)
+        raise HTTPException(502, f"Could not read LangSmith: {type(e).__name__}: {str(e)[:300]}")
+    return {"enabled": True, "factsheet": factsheet, "parsed_at": r.get("finished_at") or r["started_at"],
+            "status": r.get("status"), "runs": runs}
 
 
 @app.get("/api/parsed/merged")
@@ -350,8 +387,47 @@ def remove(thread_id: str, file_id: str):
     return {"files": local_files.list_files(thread_id)}
 
 
+def _model_failed(e: Exception, thread_id: str):
+    """A chat turn the model could not finish: log what was sent, answer with something the user can act on."""
+    try:
+        msgs = graph().get_state(_cfg(thread_id)).values.get("messages", [])
+        sent = "; ".join(f"{type(m).__name__}({len(str(m.content))} chars"
+                         f"{', tool calls ' + ','.join(c['name'] for c in m.tool_calls) if getattr(m, 'tool_calls', None) else ''})"
+                         for m in msgs[-6:])
+    except Exception:
+        sent = "?"
+    log.exception("Chat %s failed. Last messages: %s", thread_id, sent)
+    if is_model_error(e):
+        detail = ("The AI model could not answer this (Azure OpenAI model error, tried 3 times). Send the message again, "
+                  "or start a new chat if it keeps happening.")
+    else:
+        detail = f"The chat failed: {type(e).__name__}: {str(e)[:300]}"
+    raise HTTPException(502, detail) from e
+
+
 @app.post("/api/chat")
 def chat(body: ChatIn):
+    try:
+        return _chat(body)
+    except HTTPException:
+        raise
+    except Exception as e:
+        _model_failed(e, body.thread_id)
+
+
+@app.post("/api/approve")
+def approve(body: ApproveIn):
+    try:
+        return _approve(body)
+    except HTTPException:
+        raise
+    except Exception as e:
+        _model_failed(e, body.thread_id)
+
+
+def _chat(body: ChatIn):
+    if body.settings:  # kept for the approvals that follow, which don't send settings
+        _selection[body.thread_id] = {"amcs": _picked(body.settings)}
     cfg = _cfg(body.thread_id)
     with _lock(body.thread_id):
         if graph().get_state(cfg).interrupts:
@@ -365,8 +441,7 @@ def chat(body: ChatIn):
         return _reply(result)
 
 
-@app.post("/api/approve")
-def approve(body: ApproveIn):
+def _approve(body: ApproveIn):
     with _lock(body.thread_id):
         if not graph().get_state(_cfg(body.thread_id)).interrupts:
             raise HTTPException(409, "Nothing is waiting for approval in this chat.")

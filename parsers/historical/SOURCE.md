@@ -12,7 +12,8 @@ These files were copied unchanged on 2026-11-24 from the Historical-Scheme-Portf
 | `excel/merge_portfolio_factsheet.py` | same path | merged JSON |
 | `mf_extraction_evaluation/evaluation/` | same path | checks imported by the parsers |
 
-`pipeline/parse_jobs.py` runs each parser once per uploaded file, in its own process, with LangSmith tracing off:
+`pipeline/parse_jobs.py` runs each parser once per uploaded file, in its own process, with LangSmith tracing off,
+except the factsheet parser when LangSmith is set up (`pipeline/traces.py`, README "Agent traces"):
 
 - **Portfolio:** `python mf_portfolio_parser.py <in> <out>`, with the file at `<in>/<YEAR>/<MON>/<AMC>/<file>`. It reads `holdings.json`, `scheme_snapshot.csv` and the check CSVs from `<out>`.
 - **Factsheet:** runs on a temporary copy of this folder, with the PDF at `excel/factsheets/<YEAR>/<MON>/<AMC>.pdf`, as `python factsheet_parser.py --year <YEAR> --month <MON>`. It reads `output/<YEAR>/<MON>/<AMC>/fund_details.csv`. The docling `pages/` and LLM `llm/` caches are kept in storage, so a re-parse is cheap. `API_KEY` / `endpoint` / `deployment_name` come from the app's `AZURE_OPENAI_API_KEY` / `AZURE_OPENAI_ENDPOINT` / `FACTSHEET_DEPLOYMENT` (or `AZURE_OPENAI_DEPLOYMENT`).

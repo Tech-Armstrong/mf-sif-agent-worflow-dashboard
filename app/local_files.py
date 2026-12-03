@@ -78,11 +78,26 @@ def describe(path: Path) -> dict:
         "name": path.name,
         "size_bytes": path.stat().st_size,
         "mimetype": mimetypes.guess_type(path.name)[0] or "application/octet-stream",
+        "amcs": drive_targets.amcs_in_name(path.name),  # AMCs/SIFs the name points to (MF and SIF lists)
     }
 
 
 def list_files(thread_id: str) -> list[dict]:
     return [describe(p) for p in sorted(thread_dir(thread_id).iterdir()) if p.is_file()]
+
+
+def for_selection(files: list[dict], amcs: list[str]) -> tuple[list[dict], list[dict]]:
+    """(listed, others): the files for the AMCs/SIFs selected on the page, plus those whose name names no AMC or SIF
+    at all (matched by contents later). A name from the other list (a SIF file while MF is chosen) counts as another's.
+    The page's Files list shows the same ones."""
+    if not amcs:
+        return files, []
+    chosen = set(amcs)
+    listed, others = [], []
+    for f in files:
+        named = set(f.get("amcs") or [])
+        (others if named and not named & chosen else listed).append(f)
+    return listed, others
 
 
 def resolve(thread_id: str, file_id: str) -> Path:
@@ -140,6 +155,29 @@ def extract_text(path: Path) -> str:
     return f"(Cannot read {ext or 'this'} files as text; it can still be uploaded to Drive.)"
 
 
+_FACTSHEET_TITLE = re.compile(r"\bfund\s+facts\b|\bfact\s*sheet\b", re.I)
+_PORTFOLIO_TITLE = re.compile(r"portfolio\s+(statement|disclosure)\s+(as\s+on|for)", re.I)
+
+
+def looks_like_factsheet(path: Path) -> bool:
+    """A PDF whose first pages read like a factsheet ("Fund Facts", "Factsheet", or fund manager + managing since +
+    AUM) and not like a portfolio statement. Used to stop a factsheet going up as a portfolio disclosure, where it
+    would be stored but never parsed."""
+    if path.suffix.lower() != ".pdf":
+        return False
+    try:
+        from pypdf import PdfReader
+
+        text = " ".join((p.extract_text() or "") for p in PdfReader(str(path)).pages[:2])
+    except Exception:
+        return False
+    if _PORTFOLIO_TITLE.search(text):
+        return False
+    t = text.lower()
+    return bool(_FACTSHEET_TITLE.search(text)) or (
+        "fund manager" in t and "managing since" in t and "aum" in t)
+
+
 # ---------- Drive upload ----------
 
 @lru_cache(maxsize=1)
@@ -179,8 +217,14 @@ def make_local_tools(user_id: str) -> list:
 
     @tool
     def list_uploaded_files(config: RunnableConfig) -> str:
-        """List the files the user uploaded in this chat (file_id, name, size, mimetype)."""
-        return json.dumps(list_files(_thread(config)))
+        """List the files the user uploaded in this chat (file_id, name, size, mimetype, and amcs: the AMCs/SIFs its
+        name points to). Only the files for the AMCs/SIFs selected on the page are listed, plus files whose name
+        names none; not_listed gives the others (files of AMCs/SIFs that are not selected)."""
+        files, others = for_selection(list_files(_thread(config)), (config.get("configurable") or {}).get("amcs") or [])
+        out = {"files": files}
+        if others:
+            out["not_listed"] = [f"{f['name']} ({', '.join(f['amcs'])})" for f in others]
+        return json.dumps(out)
 
     @tool
     def read_uploaded_file(file_id: str, config: RunnableConfig) -> str:
@@ -206,6 +250,12 @@ def make_local_tools(user_id: str) -> list:
             path = resolve(_thread(config), file_id)
         except Exception as e:
             return f"Upload of {file_id} failed: {e}"
+        cfg = drive_targets.DOC_TYPES.get(doc_type) or {}
+        if cfg.get("kind") == "Portfolio" and looks_like_factsheet(path):
+            fs_type = "SIF Factsheet" if cfg.get("fund") == "SIF" else "Factsheet"
+            return (f"Not uploaded ({file_id}): this PDF is a factsheet, not a monthly portfolio disclosure. "
+                    f"Upload it with doc_type \"{fs_type}\" instead (tell the user the page's Type should be "
+                    f"{fs_type}).")
         p = drive_targets.plan(doc_type, amc, year, month, path.name)
         if not p["ok"]:
             return f"Not uploaded ({file_id} -> {amc}): {p['error']}"

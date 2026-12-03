@@ -81,12 +81,16 @@ SIFS: dict[str, list[str]] = {
     "Arudha SIF": ["arudha"],
     "Diviniti SIF": ["diviniti"],
     "DynaSIF": ["dyna", "dynasif"],
+    "Eminence SIF": ["eminence"],
+    "H-SIF": ["h sif", "hsif"],  # names are matched with punctuation as spaces: "H-SIF ..." -> "h sif ..."
     "Infinity SIF": ["infinity"],
     "Magnum SIF": ["magnum"],
+    "MSIF": ["msif", "mahindra sif"],  # Mahindra Manulife's SIF (scheme master fund_house "MSIF"); Drive folder "Mahindra SIF"
     "Platinum SIF": ["platinum"],
     "Prism SIF": ["prism"],
     "RedHex SIF": ["redhex", "red hex"],
     "Sapphire SIF": ["sapphire"],
+    "Select SIF": ["select sif", "select equity"],  # not "select" alone: too common a word in file names
     "Summit SIF": ["summit"],
     "WSIF": ["wsif"],
     "iSIF": ["isif"],
@@ -117,6 +121,7 @@ def options() -> dict:
                       "managers": list(managers_for(t)), "manager_label": "SIF" if c["managers"] == "sif" else "AMC",
                       "file_name": c.get("file_name")} for t, c in DOC_TYPES.items()},
         "amcs": list(AMCS),
+        "keywords": _KEYWORDS,  # the page's AMC/SIF search also matches these
         "months": MONTHS,
         "years": list(range(today.year, FIRST_YEAR - 1, -1)),
         "default": {"year": prev.year, "month": MONTHS[prev.month - 1], "doc_type": "Monthly Portfolio Disclosure"},

@@ -70,6 +70,11 @@ directly with a local filename, `app/agent.py` sends it back to use `upload_file
 
 Uploads are kept in `uploads/<chat id>/` (set `UPLOAD_DIR` to move them). Chat memory is in-process, so restarting the server starts new chats.
 
+The **Files** list follows the AMCs/SIFs picked in **Destination**: a file whose name names an AMC (`Axis Midcap Fund October.xlsx`)
+shows only while that AMC is selected, and files whose name names no AMC or SIF always show. The agent's `list_uploaded_files`
+uses the same rule (`for_selection` in `app/local_files.py`), so **Upload to Drive** sends only what the list shows.
+With no AMC selected, every file shows.
+
 ### Drive destination (Type / AMC / Year / Month)
 The left panel picks where files go. `pipeline/drive_targets.py` finds the folder in code (the agent doesn't search Drive):
 
@@ -80,7 +85,8 @@ The left panel picks where files go. `pipeline/drive_targets.py` finds the folde
 | SIF Monthly Portfolio Disclosure | `Historical SIF Monthly Portfolio/<YYYY>/<MON>/<SIF folder>/`, each file to its own SIF | as uploaded |
 | SIF Factsheet | `Historical SIF Factsheet/<YYYY>/<MON>/`, one file per SIF | `<SIF> Factsheet.pdf` (e.g. `Altiva Factsheet.pdf`) |
 
-- The page picks **Fund** (MF / SIF) and **Type** (Monthly Portfolio / Factsheet). MF types use the 21 AMCs (`AMCS`), SIF types the 15 SIFs (`SIFS`); Altiva matches "Edelweiss …" file names only under SIF types.
+- The page picks **Fund** (MF / SIF) and **Type** (Monthly Portfolio / Factsheet). MF types use the 21 AMCs (`AMCS`), SIF types the 19 SIFs (`SIFS`); Altiva matches "Edelweiss …" file names only under SIF types, MSIF (Mahindra Manulife) matches "MSIF …".
+- A PDF uploaded as a Monthly Portfolio Disclosure that reads like a factsheet ("Fund Facts", fund manager + AUM) is sent back to go up as a Factsheet, since portfolio PDFs are stored but not parsed.
 - SIF coverage columns are strategies (Equity Long-Short, Ex-Top 100, Hybrid, Active Asset Allocator, …); files whose name doesn't say the strategy (e.g. `SIF Platinum Monthly Portfolio.xlsx`) count as "Other". The `2025-old` / `2026-old` folders are ignored.
 
 - Each file goes to ONE selected AMC, matched by file name or contents; the agent asks when unsure. If a file name names a different AMC than the one chosen, the upload is sent back before approval.
@@ -142,9 +148,9 @@ To bring in SIF factsheets parsed before the app existed: `python -m scripts.see
 until a portfolio file of that month or any factsheet is parsed again. AUM for September comes from the factsheet
 whose data is as on 30 September, which is usually in the OCT folder.
 
-**Parsed tab.** It lists a month's stored files with their status, and shows holdings per fund or managers and AUM per
-fund. **Merged** shows the month's merged data. Every fund folds up, and the tab has **Collapse all**, **Close**,
-**Raw JSON**, **Download JSON** and **Parse again**.
+**Parsed tab.** Pick the month, the AMC and the **File** at the top. The chosen file's card (status, factsheet,
+**Parse again**) sits above its data: holdings per fund, or managers and AUM per fund. **Merged** shows the month's
+merged data. Every fund folds up, and the tab has **Collapse all**, **Raw JSON** and **Download JSON**.
 
 ### Where the parsers run (`PARSE_RUNNER`)
 - `inline` (default, local): a background thread in the app, one file at a time. Factsheets need docling, which the
@@ -179,6 +185,21 @@ parsers or job code. The jobs themselves are created once, as shown below.
 4. Push, or run the **Build and deploy the parse jobs** workflow by hand. The first factsheet image build takes about 15 minutes.
 
 The queues are created on first use. A message that crashes a job 3 times is dropped and the file is marked failed.
+
+#### Agent traces (LangSmith)
+The MF factsheet parser traces each fund's extraction to LangSmith as a `fund_extraction` run: the agent's model
+calls and tools (`read_page`, `factsheet_date`, `submit`, …) and the rubric scores (`fund_found`, `aum_present`, …).
+The Parsed tab's **Trace** view (an MF portfolio file whose factsheet is parsed) shows that file's fund runs from the
+factsheet's last parse, with **Open in LangSmith** for the full trace. `pipeline/traces.py` finds them by scheme code
+and the parse's time and month.
+
+Set these on the app (and, for `PARSE_RUNNER=queue`, on the `parse-factsheet` job, where the parser runs), as in
+Historical-Scheme-Portfolio's `.env`:
+`LANGSMITH_API_KEY` (a secret), `LANGSMITH_AGENT_ID=mf-data-extraction-agent`, `LANGSMITH_AGENT_ENVIRONMENT`
+(`local` or `development` locally, `production` on Azure), and `LANGSMITH_ENDPOINT` for a non-US region.
+With all three set, the MF factsheet parser runs with tracing on; the other parsers stay untraced. The app doesn't need
+`LANGSMITH_TRACING`: set to `true` on the app, it also traces the Drive upload chat agent to the same LangSmith agent.
+Factsheets parsed before that have no trace: **Parse again → Factsheet** makes one.
 
 Settings:
 - `AZURE_STORAGE_CONNECTION_STRING`: the storage account's connection string.
