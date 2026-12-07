@@ -196,21 +196,64 @@
   #pz-table[hidden] { display: none; }
   #pz-src[hidden] { display: none; }
   /* Trace view: the factsheet agent's LangSmith runs */
-  .tr-run { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
-  .tr-h { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
-  .tr-h small, .tr-steps small { color: var(--muted); }
+  .tr-run { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 14px; background: var(--panel); overflow: hidden; }
+  .tr-h { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: flex-start; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .tr-h .t { font-size: 16px; font-weight: 650; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tr-h .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
   .tr-h a { font-size: 13px; white-space: nowrap; }
-  .tr-scores { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 4px; }
-  .tr-sc { font-size: 11px; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--line); color: var(--muted); cursor: default; }
-  .tr-sc.ok { color: var(--good); border-color: var(--good); }
-  .tr-sc.bad { color: var(--critical); border-color: var(--critical); }
-  .tr-steps { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 4px; font-size: 13px; }
-  .tr-k { font-weight: 600; }
-  .tr-tool summary { cursor: pointer; }
-  .tr-tool code { font-size: 12px; color: var(--muted); }
-  .tr-steps small.err { color: var(--bad); }
-  .tr-io { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 8px; }
-  @media (max-width: 800px) { .tr-io { grid-template-columns: 1fr; } }
+  .tr-pill { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 9px; border: 1px solid; }
+  .tr-pill.ok { color: var(--good); border-color: var(--good); }
+  .tr-pill.bad { color: var(--critical); border-color: var(--critical); }
+  .tr-pill.warn { color: var(--ink); background: var(--warn-bg); border-color: var(--warn-line); }
+  .tr-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border-bottom: 1px solid var(--line); }
+  .tr-stats > div { padding: 8px 16px; border-right: 1px solid var(--line); }
+  .tr-stats > div:last-child { border-right: 0; }
+  .tr-stats .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+  .tr-stats .v { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tr-stats .v small { font-size: 12px; color: var(--muted); font-weight: 400; }
+  .tr-sec { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .tr-sec:last-child { border-bottom: 0; }
+  .tr-sec h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .tr-found { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .tr-found > div { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .tr-found .k { font-size: 12px; color: var(--muted); }
+  .tr-found .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tr-found .v a { font-weight: 500; margin-right: 6px; }
+  .tr-mgr { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 10px; }
+  .tr-mgr th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); padding: 4px 8px; }
+  .tr-mgr td { border-bottom: 1px solid var(--line); padding: 5px 8px; }
+  .tr-note { margin: 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); border-radius: 0 6px 6px 0; font-size: 13px; }
+  .tr-note b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+  .tr-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px; }
+  .tr-chk { display: grid; grid-template-columns: 20px 1fr; gap: 0 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+  .tr-chk .i { font-weight: 700; text-align: center; }
+  .tr-chk.ok .i { color: var(--good); }
+  .tr-chk.bad { border-color: var(--critical); background: color-mix(in srgb, var(--critical) 6%, transparent); }
+  .tr-chk.bad .i { color: var(--critical); }
+  .tr-chk.info { border-color: var(--warn-line); background: var(--warn-bg); }
+  .tr-chk.info .i { color: var(--muted); }
+  .tr-chk small { grid-column: 2; color: var(--muted); }
+  .tr-chk .why { grid-column: 2; margin-top: 2px; }
+  .tr-chk .why span { white-space: nowrap; }
+  .tr-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+  .tr-step { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .tr-step > summary, .tr-step > .row { display: grid; grid-template-columns: 26px minmax(120px, 1.4fr) minmax(100px, 2fr) 70px 110px; gap: 8px; align-items: center; cursor: pointer; list-style: none; }
+  .tr-step > .row { cursor: default; }
+  .tr-step > summary::-webkit-details-marker { display: none; }
+  .tr-step .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--accent-ink); background: var(--accent); }
+  .tr-step.tool .n { background: var(--muted); }
+  .tr-step .nm b { font-weight: 600; }
+  .tr-step .nm small, .tr-step .num { color: var(--muted); font-size: 12px; }
+  .tr-step .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tr-bar { position: relative; height: 8px; background: var(--bg); border-radius: 4px; }
+  .tr-bar i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--accent); min-width: 3px; }
+  .tr-step.tool .tr-bar i { background: var(--muted); }
+  .tr-calls { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .tr-calls code { font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; }
+  .tr-step .err { color: var(--bad); font-size: 12px; margin-top: 4px; }
+  .tr-io { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 2px; }
+  @media (max-width: 800px) { .tr-io { grid-template-columns: 1fr; } .tr-step > summary, .tr-step > .row { grid-template-columns: 26px 1fr 70px; } .tr-step .tr-bar, .tr-step .tok { display: none; } }
+  .tr-io small { color: var(--muted); font-size: 12px; }
   .tr-io pre { max-height: 280px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin: 2px 0 0; }
   .sheet-tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
   .sheet-tabs button { padding: 4px 10px; font-size: 12px; }
@@ -860,7 +903,7 @@ const MODE_LABEL = { table: "Table", json: "JSON", excel: "Excel", pdf: "PDF", t
 
 // the file's name is on its card above; this line holds where it is stored and the view switch
 function viewerHead(sub, acts, modes) {
-  return `<div class="pz-head"><small style="color:var(--muted);word-break:break-all">${esc(sub)}</small>
+  return `<div class="pz-head"><span></span>
     <div class="acts">${modes && modes.length > 1 ? `<div class="seg pz-mode" id="pz-mode" style="grid-template-columns:repeat(${modes.length},auto)">${
       modes.map(m => `<button type="button" data-m="${m}">${MODE_LABEL[m]}</button>`).join("")}</div>` : ""}
     ${acts}</div></div>`;
@@ -945,31 +988,138 @@ async function showTrace(box, t) {
     box.innerHTML = `<p class="note" style="margin-top:0">${esc(d.note || `No trace of this fund in the factsheet's last parse (${new Date(d.parsed_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}). It was parsed before tracing was turned on, or LangSmith is still saving it: parse the factsheet again, or look again in a minute.`)}</p>`;
     return;
   }
+  box.innerHTML = traceHtml(d);
+}
+
+// Rubric scores (parsers/historical .../factsheet_evaluator.py). CHECKS are pass/fail alerts; INFO only says how the
+// answer was reached (agent or rules, and whether they agreed), so a 0 there is a note, not a failure.
+const TR_CHECKS = {
+  fund_found: ["Fund found", "The agent found this fund's page in the factsheet."],
+  manager_present: ["Fund manager read", "At least one fund manager was read."],
+  aum_present: ["AUM read", "A month-end AUM was read."],
+  aum_date_in_window: ["AUM date in range", "The AUM date is in the factsheet's month or the two before."],
+  aum_end_vs_average: ["Month-end vs average AUM", "Month-end AUM is 0.7× to 1.43× the monthly average."],
+  agent_checks_clean: ["Agent's own checks", "All of the agent's self-checks passed by its last try."],
+};
+const TR_INFO = {
+  info_answered_by_agent: ["Answered by the agent", "The AI agent read this fund, not the code rules alone.", "Code rules only"],
+  info_rules_agree: ["Code rules agree", "The code rules read the same values as the agent.", "Code rules read something different"],
+};
+const TR_FIELD = { aum_month_end_cr: "Month-end AUM", aum_monthly_average_cr: "Monthly average AUM",
+                   aum_as_on_date: "AUM date", fund_managers: "Fund managers", fund_found: "Fund found" };
+const trLabel = k => (TR_CHECKS[k] || TR_INFO[k] || [k.replace(/_/g, " ").replace(/^./, c => c.toUpperCase())])[0];
+
+function traceHtml(d) {
   const when = s => new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
-  const per = {};
-  for (const x of d.runs) (per[x.scheme_code] ||= []).push(x);
-  const score = s => {
-    const cls = s.score === 1 ? "ok" : s.score === 0 ? "bad" : "";
-    const v = s.score === 1 ? "✓" : s.score === 0 ? "✕" : esc(String(s.score ?? "–"));
-    return `<span class="tr-sc ${cls}" title="${esc(s.comment || s.key)}">${esc(s.key.replace(/_/g, " "))} ${v}</span>`;
+  const usd = v => v == null ? "–" : "$" + (v < 0.01 ? v.toFixed(4) : v.toFixed(2));
+  const secs = v => v == null ? "–" : `${num(v, 1)} s`;
+  const cr = v => v == null ? "–" : `₹${num(v, 2)} <small style="color:var(--muted);font-weight:400">Cr</small>`;
+  const ym = s => { const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(s || ""); if (!m) return esc(s || "–");
+    return new Date(+m[1], +m[2] - 1, +(m[3] || 1)).toLocaleDateString("en-IN", m[3] ? { dateStyle: "medium" } : { month: "short", year: "numeric" }); };
+  const pdfUrl = p => `/api/source/file?${new URLSearchParams({ path: d.factsheet })}#page=${p}`;
+  const runs = d.runs;
+
+  // "aum_monthly_average_cr: rules 3150.0, agent 3173.0; ..." -> readable lines
+  const why = (key, comment) => {
+    if (!comment) return "";
+    const parts = comment.split(/;\s*/).map(p => {
+      const m = /^(\w+):\s*rules\s+(.*?),\s*agent\s+(.*)$/.exec(p.trim());
+      if (!m) return esc(p);
+      const n = v => isFinite(+v) && v !== "" ? num(+v, 2) : esc(v);
+      return `<b>${esc(TR_FIELD[m[1]] || m[1])}</b>: <span>rules ${n(m[2])}</span> · <span>agent ${n(m[3])}</span>`;
+    });
+    return `<div class="why">${parts.join("<br>")}</div>`;
   };
-  const step = s => s.type === "tool"
-    ? `<li class="tr-tool"><details><summary><span class="tr-k">${esc(s.name)}</span> <code>${esc((s.input || "").split("\n").join(" ").slice(0, 70))}</code>
-         <small>${s.seconds ?? "–"} s</small>${s.error ? ` <small class="err">${esc(s.error)}</small>` : ""}</summary>
-         <div class="tr-io"><div><small>Input</small><pre>${esc(s.input || "(none)")}</pre></div><div><small>Output</small><pre>${esc(s.output || "(none)")}</pre></div></div></details></li>`
-    : `<li class="tr-llm"><span class="tr-k">${s.type === "llm" ? "Model" : esc(s.name)}</span> <small>${s.seconds ?? "–"} s${s.tokens ? ` · ${num(s.tokens, 0)} tokens` : ""}</small>${s.error ? ` <small class="err">${esc(s.error)}</small>` : ""}</li>`;
-  let h = `<p class="note" style="margin:0 0 8px">The factsheet agent's runs in the parse of ${esc(d.factsheet.split("/").pop())} on ${esc(when(d.parsed_at))}.
-    Click a tool to see what it was given and what it returned.</p>`;
-  for (const runs of Object.values(per)) runs.forEach((x, i) => {
-    h += `<div class="tr-run"><div class="tr-h"><div><b>${esc(x.fund || x.scheme_code)}</b>
-        <small>· ${esc(x.category || "")} · ${esc(when(x.start_time))} · ${x.seconds ?? "–"} s${x.tokens ? ` · ${num(x.tokens, 0)} tokens` : ""}${runs.length > 1 ? ` · run ${i + 1} of ${runs.length}` : ""}</small></div>
-        ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Open in LangSmith</a>` : ""}</div>
-      ${x.status === "error" ? `<div class="banner">${esc(x.error || "This run failed.")}</div>` : ""}
-      ${x.scores.length ? `<div class="tr-scores">${x.scores.slice().sort((a, b) => a.key.localeCompare(b.key)).map(score).join("")}</div>` : ""}
-      ${x.steps.length ? `<ol class="tr-steps">${x.steps.map(step).join("")}</ol>`
-        : `<p class="note" style="margin:6px 0 0">No model call in this run: the answer came from an earlier run's cache.</p>`}</div>`;
-  });
-  box.innerHTML = h;
+  const check = s => {
+    const info = s.key in TR_INFO, [label, desc, offLabel] = TR_INFO[s.key] || TR_CHECKS[s.key] || [trLabel(s.key), ""];
+    const pass = s.score === 1, fail = s.score === 0;
+    const cls = pass ? "ok" : fail ? (info ? "info" : "bad") : "";
+    const mark = pass ? "✓" : fail ? (info ? "!" : "✕") : "–";
+    return `<div class="tr-chk ${cls}"><span class="i">${mark}</span><span>${esc(fail && offLabel ? offLabel : label)}</span>
+      <small>${esc(desc)}</small>${fail ? why(s.key, s.comment) : ""}</div>`;
+  };
+
+  const found = (x) => {
+    const r = x.result || {};
+    if (!Object.keys(r).length) return "";
+    const mgrs = r.fund_managers || [];
+    const pages = (r.source_pages || []).map(p => `<a href="${pdfUrl(p)}" target="_blank" rel="noopener" title="Open the factsheet at page ${p}">p. ${p}</a>`).join("");
+    return `<div class="tr-sec"><h4>What the agent found ${r.fund_found === false ? `<span class="tr-pill bad">fund not found</span>` : ""}</h4>
+      <div class="tr-found">
+        <div><div class="k">Month-end AUM</div><div class="v">${cr(r.aum_month_end_cr)}</div></div>
+        <div><div class="k">Monthly average AUM</div><div class="v">${cr(r.aum_monthly_average_cr)}</div></div>
+        <div><div class="k">AUM as on</div><div class="v">${ym(r.aum_as_on_date)}</div></div>
+        <div><div class="k">Name on the page</div><div class="v" style="font-weight:500">${esc(r.fund_name_on_page || "–")}</div></div>
+        <div><div class="k">Read from</div><div class="v">${pages || "–"}</div></div>
+      </div>
+      ${mgrs.length ? `<table class="tr-mgr"><thead><tr><th>Fund manager</th><th>Managing since</th><th>As printed</th><th>Role</th></tr></thead><tbody>${
+        mgrs.map(m => `<tr><td>${esc(m.name || "")}</td><td>${ym(m.managing_since)}</td><td>${esc(m.managing_since_as_printed || "–")}</td><td>${esc(m.role || "–")}</td></tr>`).join("")
+      }</tbody></table>` : `<p class="note" style="margin:0 0 10px">No fund manager in the answer.</p>`}
+      ${r.notes ? `<p class="tr-note"><b>Agent's note</b>${esc(r.notes)}</p>` : ""}</div>`;
+  };
+
+  const step = (s, i, total) => {
+    const left = total && s.offset != null ? Math.min(100, s.offset / total * 100) : 0;
+    const width = total && s.seconds != null ? Math.max(1, s.seconds / total * 100) : 1;
+    const bar = `<div class="tr-bar" title="${esc(`starts at ${num(s.offset, 2)} s, takes ${num(s.seconds, 2)} s`)}"><i style="left:${left}%;width:${Math.min(width, 100 - left)}%"></i></div>`;
+    const err = s.error ? `<div class="err">${esc(s.error)}</div>` : "";
+    if (s.type === "llm") {
+      const tok = s.tokens ? `${num(s.tokens, 0)} tok` : "";
+      const tip = s.tokens ? `${num(s.prompt_tokens, 0)} in · ${num(s.output_tokens, 0)} out${s.reasoning_tokens ? ` (${num(s.reasoning_tokens, 0)} reasoning)` : ""}${s.cost != null ? ` · ${usd(s.cost)}` : ""}` : "";
+      const calls = (s.calls || []).map(c => `<code title="${esc(c.args || "")}">→ ${esc(c.name)}</code>`).join("");
+      const head = `<span class="n">${i + 1}</span><span class="nm"><b>Model call</b> <small>${esc(s.model || "")}</small></span>${bar}
+        <span class="num">${secs(s.seconds)}</span><span class="num tok" title="${esc(tip)}">${tok}</span>`;
+      const body = [s.text ? `<div><small>Said</small><pre>${esc(s.text)}</pre></div>` : "",
+        ...(s.calls || []).map(c => `<div><small>Asked for <b>${esc(c.name)}</b> with</small><pre>${esc(c.args || "{}")}</pre></div>`)].filter(Boolean);
+      return body.length
+        ? `<li><details class="tr-step llm"><summary>${head}${calls ? `<span class="tr-calls">${calls}</span>` : ""}</summary>
+             ${err}<div class="tr-io">${body.join("")}</div></details></li>`
+        : `<li class="tr-step llm"><div class="row">${head}</div>${err}</li>`;
+    }
+    const preview = (s.output || "").split("\n")[0].slice(0, 90);
+    return `<li><details class="tr-step tool"><summary><span class="n">${i + 1}</span>
+        <span class="nm"><b>${esc(s.name)}</b> <small>tool</small></span>${bar}<span class="num">${secs(s.seconds)}</span><span class="num tok"></span>
+        ${preview ? `<span class="tr-calls"><code title="${esc(s.output || "")}">← ${esc(preview)}</code></span>` : ""}</summary>
+      ${err}<div class="tr-io"><div><small>Given</small><pre>${esc(s.input || "(nothing)")}</pre></div><div><small>Returned</small><pre>${esc(s.output || "(nothing)")}</pre></div></div></details></li>`;
+  };
+
+  const card = (x, i, n) => {
+    const fails = x.scores.filter(s => s.score === 0 && !(s.key in TR_INFO));
+    const checks = x.scores.filter(s => !(s.key in TR_INFO)).sort((a, b) => (a.score ?? 1) - (b.score ?? 1) || trLabel(a.key).localeCompare(trLabel(b.key)));
+    const infos = x.scores.filter(s => s.key in TR_INFO);
+    const passed = checks.filter(s => s.score === 1).length;
+    const status = x.status === "error" ? `<span class="tr-pill bad">run failed</span>`
+      : fails.length ? `<span class="tr-pill bad">${fails.length} check${fails.length > 1 ? "s" : ""} failed</span>`
+      : infos.some(s => s.score === 0) ? `<span class="tr-pill warn">worth a look</span>` : `<span class="tr-pill ok">all checks passed</span>`;
+    const llms = x.steps.filter(s => s.type === "llm").length, tools = x.steps.filter(s => s.type === "tool");
+    return `<div class="tr-run">
+      <div class="tr-h"><div><div class="t">${esc(x.fund || x.scheme_code)} ${status}</div>
+          <div class="sub">${[x.category, x.scheme_code && `scheme ${x.scheme_code}`, when(x.start_time),
+            x.model && `${x.model}${x.effort ? ` · reasoning ${x.effort}` : ""}`, n > 1 && `run ${i + 1} of ${n}`].filter(Boolean).map(esc).join(" · ")}</div></div>
+        ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Open in LangSmith ↗</a>` : ""}</div>
+      ${x.status === "error" ? `<div class="banner" style="margin:10px 16px">${esc(x.error || "This run failed.")}</div>` : ""}
+      <div class="tr-stats">
+        <div><div class="k">Time</div><div class="v">${secs(x.seconds)}</div></div>
+        <div><div class="k">Steps</div><div class="v">${llms} <small>model ${llms === 1 ? "call" : "calls"}</small> · ${tools.length} <small>${tools.length === 1 ? "tool" : "tools"}</small></div></div>
+        <div><div class="k">Tokens</div><div class="v">${x.tokens ? num(x.tokens, 0) : "–"}</div>
+          ${x.tokens ? `<small style="color:var(--muted)">${num(x.prompt_tokens, 0)} in · ${num(x.output_tokens, 0)} out${x.reasoning_tokens ? ` · ${num(x.reasoning_tokens, 0)} reasoning` : ""}</small>` : ""}</div>
+        <div><div class="k">Cost</div><div class="v">${usd(x.cost)}</div></div>
+      </div>
+      ${found(x)}
+      ${x.scores.length ? `<div class="tr-sec"><h4>Checks <span style="text-transform:none;letter-spacing:0;font-weight:400">${passed} of ${checks.length} passed</span></h4>
+          <div class="tr-checks">${checks.map(check).join("")}</div>
+          ${infos.length ? `<h4 style="margin-top:12px">How the answer was reached</h4><div class="tr-checks">${infos.map(check).join("")}</div>` : ""}</div>` : ""}
+      <div class="tr-sec"><h4>Steps <span style="text-transform:none;letter-spacing:0;font-weight:400">${tools.length ? `tools used: ${esc([...new Set(tools.map(t => t.name))].join(", "))} · ` : ""}click a step to see its details</span></h4>
+        ${x.steps.length ? `<ol class="tr-steps">${x.steps.map((s, k) => step(s, k, x.seconds)).join("")}</ol>`
+          : `<p class="note" style="margin:0">No model call in this run: the answer came from an earlier run's cache.</p>`}</div>
+    </div>`;
+  };
+
+  const per = {};
+  for (const x of runs) (per[x.scheme_code] ||= []).push(x);
+  let h = "";
+  for (const rs of Object.values(per)) rs.forEach((x, i) => { h += card(x, i, rs.length); });
+  return h;
 }
 
 async function showParsed(path) {

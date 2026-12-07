@@ -59,7 +59,8 @@ FACTSHEET_TYPE = {"Monthly Portfolio Disclosure": "Factsheet", "SIF Monthly Port
 PORTFOLIO_TYPE = {"MF": "Monthly Portfolio Disclosure", "SIF": "SIF Monthly Portfolio Disclosure"}
 EXCEL = (".xls", ".xlsx", ".xlsm", ".xlsb")
 # The parser looks up the AMC by its folder name (AMC_STD in mf_portfolio_parser.py). Names that differ:
-PARSER_AMC_FOLDER = {"Motilal Oswal Mutual Fund": "Motilal Mutual Fund"}
+PARSER_AMC_FOLDER = {"Motilal Oswal Mutual Fund": "Motilal Mutual Fund",
+                     "Jio BlackRock Mutual Fund": "JioBlackRock Mutual Fund"}
 
 # Unset: the queue when this is the app on Azure Container Apps (which sets CONTAINER_APP_NAME) with Azure storage,
 # so a missing setting can't make the app parse by itself; inline otherwise (local).

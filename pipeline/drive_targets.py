@@ -50,6 +50,7 @@ DOC_TYPES = {
 
 # Display name (also the factsheet file name) -> keywords that identify the AMC in a Drive name.
 AMCS: dict[str, list[str]] = {
+    "360 ONE Mutual Fund": ["360 one", "360one"],
     "Aditya Birla Mutual Fund": ["aditya birla", "adithya birla", "absl"],
     "Axis Mutual Fund": ["axis"],
     "Baroda BNP Paribas Mutual Fund": ["baroda", "bnp"],
@@ -57,9 +58,12 @@ AMCS: dict[str, list[str]] = {
     "DSP Mutual Fund": ["dsp"],
     "Edelweiss Mutual Fund": ["edelweiss"],
     "HDFC Mutual Fund": ["hdfc"],
+    "Helios Mutual Fund": ["helios"],
     "HSBC Mutual Fund": ["hsbc"],
     "ICICI Prudential Mutual Fund": ["icici"],
     "Invesco Mutual Fund": ["invesco"],
+    # spaced as the scheme master's "Jio BlackRock", so the factsheet "<AMC>.pdf" finds its funds
+    "Jio BlackRock Mutual Fund": ["jio", "jioblackrock", "jio blackrock"],
     "Kotak Mahindra Mutual Fund": ["kotak"],
     "Mirae Asset Mutual Fund": ["mirae"],
     "Motilal Oswal Mutual Fund": ["motilal"],
@@ -216,11 +220,20 @@ def forget_folder(folder_id: str) -> None:
         _CACHE.pop(("children", folder_id), None)
 
 
+def _fresh_on_miss(parent_id: str, find):
+    """find(children) on the cached listing; if it finds nothing, read Drive again once, so a folder made in the
+    last few minutes is not reported missing."""
+    hit = find(_children(parent_id))
+    if not hit:
+        forget_folder(parent_id)
+        hit = find(_children(parent_id))
+    return hit
+
+
 def _child_folder(parent_id: str, name: str) -> dict | None:
     target = _norm(name)
-    return next(
-        (f for f in _children(parent_id) if f["mimeType"] == FOLDER_MIME and _norm(f["name"]) == target), None
-    )
+    return _fresh_on_miss(parent_id, lambda kids: next(
+        (f for f in kids if f["mimeType"] == FOLDER_MIME and _norm(f["name"]) == target), None))
 
 
 # ---------- planning ----------
@@ -254,7 +267,8 @@ def plan(doc_type: str, amc: str, year, month: str, filename: str) -> dict:
             node, path = f["id"], path + [f["name"].strip()]
 
         if cfg["layout"] == "amc_folder":
-            hits = [f for f in _children(node) if f["mimeType"] == FOLDER_MIME and amc_matches(amc_name, f["name"])]
+            hits = _fresh_on_miss(node, lambda kids: [f for f in kids if f["mimeType"] == FOLDER_MIME
+                                                      and amc_matches(amc_name, f["name"])])
             if not hits:
                 return {"ok": False, "error": f"No folder for {amc_name} in Drive: {'/'.join(path)}. "
                                               "Create it in Drive, then try again."}

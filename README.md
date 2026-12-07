@@ -85,7 +85,7 @@ The left panel picks where files go. `pipeline/drive_targets.py` finds the folde
 | SIF Monthly Portfolio Disclosure | `Historical SIF Monthly Portfolio/<YYYY>/<MON>/<SIF folder>/`, each file to its own SIF | as uploaded |
 | SIF Factsheet | `Historical SIF Factsheet/<YYYY>/<MON>/`, one file per SIF | `<SIF> Factsheet.pdf` (e.g. `Altiva Factsheet.pdf`) |
 
-- The page picks **Fund** (MF / SIF) and **Type** (Monthly Portfolio / Factsheet). MF types use the 21 AMCs (`AMCS`), SIF types the 19 SIFs (`SIFS`); Altiva matches "Edelweiss …" file names only under SIF types, MSIF (Mahindra Manulife) matches "MSIF …".
+- The page picks **Fund** (MF / SIF) and **Type** (Monthly Portfolio / Factsheet). MF types use the 24 AMCs (`AMCS`), SIF types the 19 SIFs (`SIFS`); Altiva matches "Edelweiss …" file names only under SIF types, MSIF (Mahindra Manulife) matches "MSIF …".
 - A PDF uploaded as a Monthly Portfolio Disclosure that reads like a factsheet ("Fund Facts", fund manager + AUM) is sent back to go up as a Factsheet, since portfolio PDFs are stored but not parsed.
 - SIF coverage columns are strategies (Equity Long-Short, Ex-Top 100, Hybrid, Active Asset Allocator, …); files whose name doesn't say the strategy (e.g. `SIF Platinum Monthly Portfolio.xlsx`) count as "Other". The `2025-old` / `2026-old` folders are ignored.
 
