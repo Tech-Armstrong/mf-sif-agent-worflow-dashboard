@@ -137,6 +137,21 @@ def put_json(path: str, data) -> None:
         os.replace(tmp, dest)
 
 
+def put_bytes(path: str, data: bytes, content_type: str | None = None) -> None:
+    path = clean_path(path)
+    if enabled_backend() == "azure":
+        from azure.storage.blob import ContentSettings
+
+        _container().upload_blob(path, data, overwrite=True,
+                                 content_settings=ContentSettings(content_type=content_type) if content_type else None)
+    else:
+        dest = LOCAL_ROOT / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_name(dest.name + ".tmp")
+        tmp.write_bytes(data)
+        os.replace(tmp, dest)
+
+
 def get_json(path: str):
     path = clean_path(path)
     if enabled_backend() == "azure":

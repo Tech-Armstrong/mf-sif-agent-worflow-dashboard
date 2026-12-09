@@ -24,7 +24,7 @@ from pydantic import BaseModel
 
 from app import local_files
 from app.agent import is_model_error, make_agent
-from pipeline import blob_store, drive_targets, parse_jobs, traces
+from pipeline import blob_store, drive_targets, parse_jobs, security_master, traces
 
 USER_ID = os.getenv("AGENT_USER_ID", "techops")  # Composio user whose Google account is connected
 STATIC = Path(__file__).parent / "static"
@@ -355,6 +355,99 @@ def merged_download(year: int, month: str, fund: str = "MF"):
     r = _merged(year, month, fund=fund)
     name = f"merged_{'SIF_' if fund.upper() == 'SIF' else ''}{year}_{month.upper()[:3]}.json"
     return JSONResponse(r.get("merged") or {}, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+# ---------- stock master (market cap and sector of listed shares) ----------
+
+def _month_args(fund: str, month: str) -> tuple[str, str]:
+    fund, mon = fund.upper(), month.upper()[:3]
+    if fund not in ("MF", "SIF"):
+        raise HTTPException(400, "fund is MF or SIF.")
+    if mon not in drive_targets.MONTHS:
+        raise HTTPException(400, "Unknown month.")
+    return fund, mon
+
+
+def _stocks(call, *args):
+    try:
+        return call(*args)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except ImportError as e:
+        raise HTTPException(500, f"The stock master needs pyarrow (pip install -r requirements.txt): {e}")
+
+
+@app.get("/api/stocks/status")
+def stocks_status():
+    """What the stock master holds: AMFI lists, supplementary and hand-entered stocks."""
+    return _stocks(security_master.status)
+
+
+@app.get("/api/stocks/missing")
+def stocks_missing(fund: str, year: int, month: str):
+    """Listed shares of one month's parsed files still without a market cap or sector."""
+    fund, mon = _month_args(fund, month)
+    return _stocks(security_master.missing, fund, year, mon)
+
+
+class StockIn(BaseModel):
+    isin: str
+    name: str = ""
+    symbol: str = ""
+    market_cap: str = ""
+    sector: str = ""
+    industry: str = ""
+
+
+class StocksIn(BaseModel):
+    fund: str
+    year: int
+    month: str
+    stocks: list[StockIn]
+
+
+def _apply_both(year: int, mon: str) -> list[dict]:
+    """Fill both fund kinds' parsed files of a month (a share can be in MF and SIF files)."""
+    return [security_master.apply_month(f, year, mon) for f in ("MF", "SIF")]
+
+
+@app.post("/api/stocks/manual")
+def stocks_manual(body: StocksIn):
+    """Add hand-entered market caps / sectors from this month on, then fill this month's parsed files."""
+    fund, mon = _month_args(body.fund, body.month)
+    added = _stocks(security_master.add_manual, [s.model_dump() for s in body.stocks], body.year, mon)
+    return {"added": added, "applied": _apply_both(body.year, mon)}
+
+
+class ApplyIn(BaseModel):
+    fund: str
+    year: int
+    month: str
+
+
+@app.post("/api/stocks/apply")
+def stocks_apply(body: ApplyIn):
+    """Fill one month's parsed files from the stock master again (no Excel re-parse)."""
+    fund, mon = _month_args(body.fund, body.month)
+    return _stocks(_apply_both, body.year, mon)
+
+
+@app.post("/api/stocks/amfi")
+async def stocks_amfi(file: UploadFile = File(...), year: int | None = Form(None), half: str = Form("")):
+    """Load a new AMFI half-yearly market cap list, then fill the months that use it (both fund kinds)."""
+    from datetime import date as _date
+    data = await file.read()
+    as_of = None
+    if year and half:
+        as_of = _date(year, 6, 30) if half.lower().startswith("jun") else _date(year, 12, 31)
+    r = await run_in_threadpool(_stocks, security_master.add_amfi_list, data, file.filename or "amfi.xlsx", as_of)
+    y = int(r["as_of"][:4])
+    months = security_master.months_of_list(_date.fromisoformat(r["as_of"]))
+    applied = []
+    for mon in months:
+        applied += await run_in_threadpool(_apply_both, y, mon)
+    r["applied"] = [a for a in applied if a["files"]]
+    return r
 
 
 @app.post("/api/session")

@@ -144,6 +144,20 @@
   .fs .t { min-width: 0; } .fs .t b { font-weight: 500; display: block; }
   .fs .t small { color: var(--muted); font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note { font-size: 13px; color: var(--muted); margin-top: 12px; }
+  .sk { padding: 14px; display: grid; gap: 18px; }
+  .sk h3 { margin: 0 0 6px; font-size: 15px; }
+  .sk .h-t select, .sk .h-t input { font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
+  .sk .h-t input { width: 190px; }
+  .sk .row-acts { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .sk .ok { color: var(--good); } .sk .err { color: var(--critical); }
+  .sk form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .sk .sk-tabs { display: inline-grid; grid-template-columns: repeat(3, auto); justify-self: start; }
+  .sk .sk-tabs button { padding: 8px 16px; }
+  .sk .sk-tabs .cnt { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 6px; border-radius: 9px; font-size: 12px; background: var(--line); color: var(--ink); }
+  .sk .sk-tabs button.on .cnt { background: rgba(255,255,255,.25); color: inherit; }
+  .h-t td.miss { background: var(--warn-bg); color: var(--muted); font-style: italic; }
+  .banner details { margin-top: 6px; } .banner summary { cursor: pointer; font-size: 13px; }
+  .banner .h-wrap { margin-top: 8px; background: var(--panel); }
   #tip { position: fixed; z-index: 50; pointer-events: none; background: var(--ink); color: var(--panel); font-size: 12px; padding: 6px 9px; border-radius: 6px; max-width: 320px; display: none; white-space: pre-line; }
   /* one file at a time: its card on top, its parsed data below */
   .pz { display: flex; flex-direction: column; gap: 14px; padding: 14px; }
@@ -300,12 +314,14 @@
       <select id="pz-month" aria-label="Month"></select>
       <select id="pz-amc" aria-label="AMC"><option value="">All</option></select>
       <select id="pz-file" aria-label="File" hidden></select>
-      <button type="button" id="pz-refresh" style="margin-left:auto">Refresh</button>
+      <button type="button" id="pz-stocks" style="margin-left:auto" title="Market cap and sector of this month's listed shares: fill the gaps, load AMFI lists">Stock data</button>
+      <button type="button" id="pz-refresh">Refresh</button>
     </div>
     <div class="pz">
       <div class="pz-list" id="pz-list"></div>
       <div class="pz-view" id="pz-view"></div>
     </div>
+    <div class="sk" id="sk-body" hidden></div>
   </section>
 </main>
 <main id="view-upload">
@@ -608,8 +624,9 @@ async function initSettings() {
 // ---------- coverage view ----------
 const cov = { doc_type: "Monthly Portfolio Disclosure", loaded: "", data: null, seq: 0 };
 const SHORT = { "Large Cap": "Large", "Mid Cap": "Mid", "Small Cap": "Small", "Flexi Cap": "Flexi", "Focused": "Focused",
-  "Value / Contra": "Value / Contra", "Balanced Advantage": "Bal. Adv.", "Multi Asset": "Multi Asset",
-  "Business Cycle": "Bus. Cycle", "Conservative Hybrid": "Cons. Hybrid" };  // SIF columns: the scheme master's full names
+  "Value": "Value", "Contra": "Contra", "Balanced Advantage": "Bal. Adv.", "Multi Asset": "Multi Asset",
+  "Business Cycle": "Bus. Cycle", "Conservative Hybrid": "Cons. Hybrid", "Balanced Hybrid": "Bal. Hybrid",
+  "Banking and Financial Services": "BFSI", "Healthcare": "Healthcare", "Technology": "Tech" };  // SIF columns: the scheme master's full names
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const MK = { uploaded: '<span class="mk up" aria-label="Uploaded">✓</span>', missing: '<span class="mk miss" aria-label="Missing">✕</span>',
   na: '<span class="mk na" aria-label="Not offered">–</span>' };
@@ -738,6 +755,7 @@ function initParsed() {
 
 async function loadParsed(quiet = false) {
   clearTimeout(pz.timer);
+  if (pz.stocks) { if (!quiet) loadStocks(); return; }
   const seq = ++pz.seq;
   if (!quiet) {
     $("#pz-list").innerHTML = `<p class="dots" style="color:var(--muted)">Reading storage</p>`;
@@ -888,11 +906,39 @@ function renderParsedList(d) {
   showCurrent(f);
 }
 
+// Listed Indian shares must have an AMFI market cap and a SEBI sector. Derivatives, foreign and unlisted shares have
+// neither by design, so they are not checked.
+const mapped = x => x.subType === "Listed Equity";
+const mapGaps = x => mapped(x) ? ["market_cap", "sector"].filter(k => !x[k]) : [];
+const mapCell = (x, k) => mapped(x) && !x[k] ? `<td class="miss">missing</td>` : `<td>${esc(x[k] || "")}</td>`;
+
 function holdingsTable(rows) {
-  let h = `<div class="h-wrap"><table class="h-t"><thead><tr><th>Instrument</th><th>ISIN</th><th>Asset class</th><th>Type</th><th>Industry</th><th>Market cap</th><th class="n">% NAV</th></tr></thead><tbody>`;
+  let h = `<div class="h-wrap"><table class="h-t"><thead><tr><th>Instrument</th><th>ISIN</th><th>Asset class</th><th>Type</th><th>Industry</th><th>Sector</th><th>Market cap</th><th class="n">% NAV</th></tr></thead><tbody>`;
   for (const x of rows) h += `<tr><td>${esc(x.instrument || "")}${x.symbol ? ` <small style="color:var(--muted)">${esc(x.symbol)}</small>` : ""}</td><td>${esc(x.isin || "")}</td>
-    <td>${esc(x.asset_class || "")}</td><td>${esc(x.subType || "")}</td><td>${esc(x.industry || "")}</td><td>${esc(x.market_cap || "")}</td><td class="n">${num(x.holdings)}</td></tr>`;
+    <td>${esc(x.asset_class || "")}</td><td>${esc(x.subType || "")}</td><td>${esc(x.industry || "")}</td>${mapCell(x, "sector")}${mapCell(x, "market_cap")}<td class="n">${num(x.holdings)}</td></tr>`;
   return h + `</tbody></table></div>`;
+}
+
+// Warning: listed equity rows with no market cap or no sector, one line per fund and ISIN
+function mappingWarning(funds) {
+  const gaps = [];
+  for (const x of funds) for (const row of x.rows) {
+    const miss = mapGaps(row);
+    if (miss.length) gaps.push({ fund: x.f.fund_name, row, miss });
+  }
+  if (!gaps.length) return "";
+  const nCap = gaps.filter(g => g.miss.includes("market_cap")).length, nSec = gaps.filter(g => g.miss.includes("sector")).length;
+  const pct = gaps.reduce((a, g) => a + (Number(g.row.holdings) || 0), 0);
+  const what = [nCap && `${nCap} without a market cap`, nSec && `${nSec} without a sector`].filter(Boolean).join(" and ");
+  const many = new Set(gaps.map(g => g.fund)).size > 1;
+  gaps.sort((a, b) => (Number(b.row.holdings) || 0) - (Number(a.row.holdings) || 0));
+  const label = { market_cap: "Market cap", sector: "Sector" };
+  return `<div class="banner"><b>Warning:</b> ${plural(gaps.length, "listed equity holding")} (${num(pct)}% of NAV): ${what}.
+    ${nCap ? "Market cap comes from the AMFI half-yearly list by ISIN: a share listed after that list, or whose ISIN changed, is not in it." : ""}
+    ${nSec ? "Sector comes from the industry the AMC printed: an industry name not in the SEBI table or industry_alias.csv gets none." : ""}
+    <a href="#" data-goto-stocks>Fill them in Stock data</a>
+    <details><summary>Show the holdings</summary>${smallTable([...(many ? ["Fund"] : []), "Instrument", "ISIN", "Industry", "% NAV", "Missing"],
+      gaps.map(g => [...(many ? [g.fund] : []), g.row.instrument, g.row.isin, g.row.industry, num(g.row.holdings), g.miss.map(k => label[k]).join(", ")]))}</details></div>`;
 }
 const smallTable = (heads, rows) => `<div class="h-wrap mini"><table class="h-t"><thead><tr>${heads.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${
   rows.map(r => `<tr>${r.map(c => `<td>${esc(c ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -1291,6 +1337,7 @@ function portfolioBody(r, merged, fsx) {
   const om = fsRow && fsRow.factsheet && fsRow.factsheet.status === "done" && fsRow.factsheet.other_month;
   if (merged && om && funds.some(x => x.aum == null))
     h += `<p class="note" style="margin-top:0">No AUM for ${esc(ym(om.want))}: the stored factsheet reports ${esc(ym(om.data))} (this AMC prints the month before). Upload the <b>${esc(om.upload)}</b> factsheet, or enter it with <b>Edit managers and AUM</b>.</p>`;
+  h += mappingWarning(funds);
   if ((ck.unclassified_rows || []).length) h += `<p class="note" style="margin-top:0">${ck.unclassified_rows.length} row(s) matched no rule and were left out (<a href="/api/parsed/download?${new URLSearchParams({ path: r.source })}">parser output</a>, checks.unclassified_rows).</p>`;
   for (const x of funds) {
     let body = editBlock(x, fsx);
@@ -1302,6 +1349,126 @@ function portfolioBody(r, merged, fsx) {
     h += (funds.length > 1 ? `<h4 class="fund-h">${esc(x.f.fund_name)}</h4>` : "") + body;
   }
   return h;
+}
+
+// ---------- stocks view: the stock master (market cap and sector of listed shares) ----------
+// Shown in the Parsed tab in place of the file view (Stock data), for the fund, year and month picked in its bar.
+const sk = { seq: 0, status: null, tab: "fill" };
+function setStocksMode(on) {
+  pz.stocks = on;
+  document.querySelector("#view-parsed .pz").hidden = on;
+  $("#sk-body").hidden = !on;
+  $("#pz-stocks").textContent = on ? "Back to files" : "Stock data";
+  $("#pz-stocks").classList.toggle("primary", on);
+  if (on) { $("#pz-amc").hidden = $("#pz-file").hidden = true; }
+  else { pz.shown = null; $("#sk-body").innerHTML = ""; }
+  loadParsed();
+}
+function initStocks() {
+  $("#pz-stocks").onclick = () => setStocksMode(!pz.stocks);
+  // a file's market cap / sector warning opens the stock data of its month
+  document.addEventListener("click", e => {
+    const a = e.target.closest("[data-goto-stocks]");
+    if (!a) return;
+    e.preventDefault();
+    setStocksMode(true);
+  });
+}
+const skArgs = () => ({ fund: TI(pz.doc_type).fund, year: +$("#pz-year").value, month: $("#pz-month").value });
+// an AMFI list's date -> the half-year it covers: 2026-06-30 -> "JAN-JUN 2026", 2025-12-31 -> "JUL-DEC 2025"
+const skHalf = iso => /^\d{4}-(0[1-6])/.test(iso || "") ? `JAN-JUN ${iso.slice(0, 4)}` : `JUL-DEC ${(iso || "").slice(0, 4)}`;
+
+async function loadStocks(msg = "") {
+  const seq = ++sk.seq, a = skArgs();
+  $("#sk-body").innerHTML = `<p class="dots" style="color:var(--muted)">Reading the stock master and ${esc(a.month)} ${a.year}'s parsed files</p>`;
+  let st, miss;
+  try {
+    [st, miss] = await Promise.all([api("/api/stocks/status"), api(`/api/stocks/missing?${new URLSearchParams(a)}`)]);
+  } catch (e) { if (seq === sk.seq) $("#sk-body").innerHTML = `<div class="banner">Could not read the stock master: ${esc(e.message)}</div>`; return; }
+  if (seq !== sk.seq) return;
+  sk.status = st;
+  const have = new Set(st.amfi_lists.map(l => l.as_of)), latest = st.amfi_lists.length ? st.amfi_lists[st.amfi_lists.length - 1].as_of : null;
+  const listNote = have.has(miss.list)
+    ? `${esc(a.month)} ${a.year} uses the AMFI list for <b>${skHalf(miss.list)}</b>, which is loaded.`
+    : `${esc(a.month)} ${a.year} uses the AMFI list for <b>${skHalf(miss.list)}</b>, which is not loaded yet: the parsers used the latest earlier list${latest ? ` (${skHalf(latest)})` : ""}. Load it under <b>AMFI lists</b> when AMFI publishes it, and the months that use it are corrected.`;
+  const tabs = [["fill", "To fill", miss.stocks.length], ["amfi", "AMFI lists", st.amfi_lists.length], ["manual", "Entered by hand", st.manual.length]];
+  let h = msg ? `<div class="banner" style="margin:0">${msg}</div>` : "";
+  h += `<div class="seg sk-tabs" role="tablist">${tabs.map(([k, label, n]) =>
+    `<button type="button" role="tab" data-tab="${k}" class="${sk.tab === k ? "on" : ""}">${label}<span class="cnt">${num(n, 0)}</span></button>`).join("")}</div>`;
+  h += `<div class="sk-pane" data-pane="fill"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px"><h3 style="margin:0">Stocks to fill · ${esc(a.fund)} ${esc(a.month)} ${a.year}</h3>
+    <button type="button" id="sk-apply" title="Fill this month's parsed files from the stock master again (no Excel re-parse)">Fill from master</button></div><p class="note" style="margin-top:0">${listNote}
+    Listed shares in ${plural(miss.files, "parsed file")} with no market cap or sector in any AMFI list. Enter them once: they are kept in the stock master and used from this month on.</p>`;
+  if (!miss.stocks.length) h += `<p class="ok" style="margin:6px 0 0">Every listed share has a market cap and a sector.</p>`;
+  else {
+    h += `<div class="h-wrap"><table class="h-t"><thead><tr><th>Stock</th><th>ISIN</th><th>Industry (as printed)</th><th class="n">Funds</th><th class="n">Max % NAV</th><th>Market cap</th><th>Sector</th></tr></thead><tbody>`;
+    for (const e of miss.stocks) {
+      const cap = e.missing.includes("market_cap")
+        ? `<select data-k="market_cap"><option value="">–</option>${["Large Cap", "Mid Cap", "Small Cap"].map(c => `<option>${c}</option>`).join("")}</select>` : esc(e.market_cap);
+      const sec = e.missing.includes("sector") ? `<input data-k="sector" list="sk-sectors" placeholder="Sector">` : esc(e.sector);
+      h += `<tr data-isin="${esc(e.isin)}" data-name="${esc(e.name)}" data-symbol="${esc(e.symbol)}" data-industry="${esc(e.industry)}">
+        <td>${esc(e.name)}${e.symbol ? ` <small style="color:var(--muted)">${esc(e.symbol)}</small>` : ""}</td><td>${esc(e.isin)}</td><td>${esc(e.industry)}</td>
+        <td class="n" title="${esc(e.funds.join("\n"))}">${e.funds.length}</td><td class="n">${num(e.max_pct)}</td><td>${cap}</td><td>${sec}</td></tr>`;
+    }
+    h += `</tbody></table></div><datalist id="sk-sectors">${(st.sectors || []).map(x => `<option value="${esc(x)}">`).join("")}</datalist>
+      <div class="row-acts"><button type="button" class="primary" id="sk-save">Save and fill</button><span class="note" style="margin:0">Leave a row blank to skip it.</span><span id="sk-msg"></span></div>`;
+  }
+  h += `</div>`;
+
+  h += `<div class="sk-pane" data-pane="amfi"><h3>AMFI lists in the master</h3><p class="note" style="margin-top:0">AMFI publishes one every six months (the JUL-DEC list in early January). JAN-JUN disclosures use the JAN-JUN list, JUL-DEC disclosures the JUL-DEC list, as the parsers do.</p>
+    ${smallTable(["Half-year", "Stocks"], st.amfi_lists.slice().reverse().map(l => [skHalf(l.as_of), num(l.stocks, 0)]))}
+    <p class="note">Plus ${plural(st.supplementary, "stock")} listed after the JAN-JUN 2026 list (the SIF parser's supplementary list) and ${plural(st.manual.length, "stock")} entered by hand. ${num(st.stocks, 0)} stocks in all.</p>
+    <form id="sk-amfi"><input type="file" name="file" accept=".xlsx,.xls" required>
+      <button type="submit">Load AMFI list</button><span class="note" style="margin:0">The half-year is read from the list's title.</span><span id="sk-amfi-msg"></span></form></div>`;
+
+  h += `<div class="sk-pane" data-pane="manual"><h3>Entered by hand</h3><p class="note" style="margin-top:0">Stocks entered under <b>To fill</b>, newest first. Each applies from the month it was entered for; an AMFI list for that half-year replaces it.</p>${
+    st.manual.length ? smallTable(["Stock", "ISIN", "Market cap", "Sector", "From", "Entered"],
+      st.manual.map(m => [m.name, m.isin, m.market_cap || "–", m.sector || "–", m.as_of, (m.added_on || "").slice(0, 10)]))
+    : `<p class="note">Nothing entered by hand yet.</p>`}</div>`;
+  $("#sk-body").innerHTML = h;
+  // tabs only switch what is shown: values typed under To fill stay
+  const show = k => {
+    sk.tab = k;
+    $("#sk-body").querySelectorAll(".sk-pane").forEach(x => x.hidden = x.dataset.pane !== k);
+    $("#sk-body").querySelectorAll(".sk-tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === k));
+  };
+  $("#sk-body").querySelectorAll(".sk-tabs button").forEach(b => b.onclick = () => show(b.dataset.tab));
+  show(sk.tab);
+  $("#sk-apply").onclick = () => applyStocks();
+
+  const save = $("#sk-save");
+  if (save) save.onclick = async () => {
+    const stocks = [...document.querySelectorAll("#sk-body tr[data-isin]")].map(tr => ({
+      isin: tr.dataset.isin, name: tr.dataset.name, symbol: tr.dataset.symbol, industry: tr.dataset.industry,
+      market_cap: tr.querySelector('[data-k="market_cap"]')?.value || "", sector: (tr.querySelector('[data-k="sector"]')?.value || "").trim(),
+    })).filter(x => x.market_cap || x.sector);
+    if (!stocks.length) { $("#sk-msg").innerHTML = `<span class="err">Nothing entered.</span>`; return; }
+    save.disabled = true; $("#sk-msg").innerHTML = `<span class="dots">Saving and filling the parsed files</span>`;
+    try {
+      const r = await api("/api/stocks/manual", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...skArgs(), stocks }) });
+      const n = r.applied.reduce((x, y) => x + y.filled_market_cap + y.filled_sector, 0), files = r.applied.reduce((x, y) => x + y.changed_files, 0);
+      loadStocks(`Saved ${plural(r.added, "stock")}. Filled ${plural(n, "holding")} in ${plural(files, "parsed file")} of ${esc(skArgs().month)} ${skArgs().year}.`);
+    } catch (e) { save.disabled = false; $("#sk-msg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  };
+  $("#sk-amfi").onsubmit = async ev => {
+    ev.preventDefault();
+    const f = ev.target, btn = f.querySelector("button");
+    btn.disabled = true; $("#sk-amfi-msg").innerHTML = `<span class="dots">Loading the list and correcting its months</span>`;
+    try {
+      const r = await api("/api/stocks/amfi", { method: "POST", body: new FormData(f) });
+      const upd = r.applied.reduce((x, y) => x + y.updated_market_cap + y.filled_market_cap, 0);
+      loadStocks(`Loaded the AMFI list for ${skHalf(r.as_of)}: ${num(r.stocks, 0)} stocks${r.replaced ? " (replacing the one loaded before)" : ""}. ${plural(upd, "holding")} corrected in ${r.applied.map(x => `${x.fund} ${x.month}`).join(", ") || "no parsed month yet"}.`);
+    } catch (e) { btn.disabled = false; $("#sk-amfi-msg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  };
+}
+
+async function applyStocks() {
+  const b = $("#sk-apply"); b.disabled = true;
+  try {
+    const r = await api("/api/stocks/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(skArgs()) });
+    const n = r.reduce((x, y) => x + y.filled_market_cap + y.updated_market_cap + y.filled_sector, 0);
+    loadStocks(n ? `Filled ${plural(n, "holding")} in ${plural(r.reduce((x, y) => x + y.changed_files, 0), "parsed file")}.` : "Nothing to fill: the parsed files already match the stock master.");
+  } catch (e) { loadStocks(`Could not fill: ${esc(e.message)}`); }
+  finally { b.disabled = false; }
 }
 
 function factsheetBody(r) {
@@ -1332,6 +1499,7 @@ function factsheetBody(r) {
   await initSettings();
   initCoverage();
   initParsed();
+  initStocks();
   let v = "upload"; try { v = localStorage.getItem("view") || v; } catch {}
   showView(v);
   // Agent memory is in-process, so a server restart starts a fresh chat.

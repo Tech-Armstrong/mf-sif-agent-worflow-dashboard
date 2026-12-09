@@ -97,12 +97,14 @@ The left panel picks where files go. `pipeline/drive_targets.py` finds the folde
 
 ### Coverage tab (what's uploaded / missing)
 Read-only view of Drive for any Year/Month:
-- **Monthly Portfolio Disclosure:** AMC × fund-category grid (Large, Mid, Small, Flexi, Focused, Value/Contra,
-  Balanced Advantage, Multi Asset, Business Cycle, Conservative Hybrid). A category counts as *expected* if the AMC
+- **Monthly Portfolio Disclosure:** AMC × fund-category grid (Large, Mid, Small, Flexi, Focused, Value, Contra,
+  Balanced Advantage, Multi Asset, Business Cycle, Conservative Hybrid, Balanced Hybrid, Banking and Financial Services, Healthcare,
+  Technology). A category counts as *expected* if the AMC
   had it in any of the previous 3 months (`LOOKBACK_MONTHS`); otherwise it shows as not offered.
 - **Factsheet:** one tile per AMC, uploaded or missing.
-- Categories come from file names (`CATEGORIES` in `pipeline/drive_targets.py`, including common typos). Files that match no
-  category are listed under the grid.
+- A parsed file's categories come from the parser, which reads the fund names inside it. Files not parsed yet are placed by
+  file name (`MF_CATEGORIES` in `pipeline/drive_targets.py`, including common typos and joined words like `MultiAsset`).
+  Files that match no category are listed under the grid.
 - First load of a month takes about 20 s; results are cached for 5 minutes (**Refresh** re-reads Drive).
 
 ### Parsed tab (Azure storage + parsed JSON)
@@ -129,7 +131,7 @@ portfolio uploaded yet, the factsheet waits as "failed: no fund to look for". **
 Funds left without a manager or AUM by the first pass get a **second pass**: the LLM is asked again
 (`--force-llm`, not its cached answer) with more reasoning effort, `FACTSHEET_RETRY_REASONING_EFFORT` (default
 `high`; the first pass uses `FACTSHEET_LLM_REASONING_EFFORT`, default `low`). A fund's rows are replaced only if
-the second pass found more. **Parse again → Factsheet** always asks the LLM again. Funds outside the parser's 12
+the second pass found more. **Parse again → Factsheet** always asks the LLM again. Funds outside the parser's 15
 categories (for example Aggressive Hybrid, which the portfolio parser files as "Others") get no managers or AUM.
 
 **SIF.** SIF files use the same queues and jobs as MF: the file's path picks the parser. They differ from MF in four ways:
@@ -151,6 +153,33 @@ whose data is as on 30 September, which is usually in the OCT folder.
 **Parsed tab.** Pick the month, the AMC and the **File** at the top. The chosen file's card (status, factsheet,
 **Parse again**) sits above its data: holdings per fund, or managers and AUM per fund. **Merged** shows the month's
 merged data. Every fund folds up, and the tab has **Collapse all**, **Raw JSON** and **Download JSON**.
+A portfolio file whose listed equity holdings have no market cap (not in the AMFI half-yearly list by ISIN) or no
+sector (industry not in the SEBI table) shows a warning listing them, and those cells are marked in the table.
+Derivatives, foreign and unlisted shares are not checked: they have neither by design.
+
+### Stock data (in the Parsed tab: the stock master, market cap and sector)
+The parsers classify each listed share with the AMFI half-yearly market cap lists they carry
+(`parsers/*/market_cap_mapping`). New listings between two lists, and the current half-year's list before AMFI
+publishes it, are covered by the **stock master**, `reference/security_master.parquet` in storage
+(`pipeline/security_master.py`). It holds one row per stock per date it applies from (`as_of`), and rows are only
+added: an old month keeps what applied then.
+
+| `source` | Rows | `as_of` |
+|---|---|---|
+| `amfi` | every AMFI half-yearly list (seeded from the parsers' lists; new ones loaded in Stock data) | 30 June / 31 December |
+| `supplementary` | shares listed after the June 2026 list (the SIF parser's supplementary list) | 2026-07-31 |
+| `manual` | entered in Stock data | first day of the month entered for |
+
+- Each portfolio parse is filled from the master: a listed share the parser left without a market cap or sector gets
+  the master's; and if the master holds the AMFI list of the disclosure's own half-year, its market cap wins.
+  Jan-Jun disclosures use the 30 June list, Jul-Dec the 31 December list, as the parsers do.
+- **Stock data** (a button in the Parsed tab's bar, or the link in a file's warning) lists, for the bar's fund type and month, the listed shares still without a market cap or sector. Enter them
+  and **Save and fill**: they go into the master and that month's parsed files (MF and SIF) are filled at once,
+  without parsing the Excel again. **Fill from master** does the same for a month after the master changed.
+- **Load AMFI list** (also in Stock data) takes the Excel as AMFI publishes it; its half-year comes from the title row. The months that
+  use it are corrected straight away (e.g. the December list, out in January, fixes July-December).
+- The master is created from the parsers' lists the first time Stock data (or a fill) needs it.
+- Needs `pyarrow` (in `requirements.txt` and the parse jobs' requirements).
 
 ### Where the parsers run (`PARSE_RUNNER`)
 - `inline` (default, local): a background thread in the app, one file at a time. Factsheets need docling, which the

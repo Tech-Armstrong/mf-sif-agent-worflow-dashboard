@@ -1599,6 +1599,10 @@ FUND_CATEGORY_PATTERNS = [
     # (r"\baggressive\s+hybrid\b", "Aggressive Hybrid"),
     (r"\bconservative\s+hybrid\b", "Conservative Hybrid"),
     (r"\bbalanced?\s+hybrid\b", "Balanced Hybrid"),
+    # sectoral funds (SECTORAL ... in the scheme master)
+    (r"\bfinancial\s+services?\b|\bbfsi\b", "Banking and Financial Services"),
+    (r"\bhealth\s*care\b|\bpharma\b|\bhealth\s+(?:and|&)\s+wellness\b", "Healthcare"),
+    (r"\btechnology\b|\bteck\b|\bdigital\s+(?:india|bharat)\b", "Technology"),
     # (r"\bequity\s+savings\b", "Equity Savings"),
     # (r"\barbitrage\b", "Arbitrage"),
     # (r"\bliquid\b", "Liquid"),

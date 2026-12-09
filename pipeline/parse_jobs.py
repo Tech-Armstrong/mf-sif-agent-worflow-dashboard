@@ -158,7 +158,7 @@ def _update_index(source: str, entry: dict) -> None:
 def _summary(result: dict) -> dict:
     keys = ("status", "kind", "started_at", "finished_at", "seconds", "error", "warning", "funds",
             "holdings_count", "pct_status", "managers", "portfolio_month", "scope", "categories",
-            "found_categories", "missing_manager", "missing_aum", "retried")
+            "found_categories", "missing_manager", "missing_aum", "retried", "stock_fill_at")
     return {k: result[k] for k in keys if result.get(k) is not None}
 
 
@@ -308,7 +308,8 @@ def _run(source: str, scope: str = "uploaded", force: bool = False, only: list[s
 
 FACTSHEET_CATEGORIES = {"Large Cap", "Mid Cap", "Small Cap", "Flexi Cap", "Focused", "Value", "Contra",
                         "Business Cycle", "Balanced Advantage", "Multi Asset", "Conservative Hybrid",
-                        "Balanced Hybrid"}  # factsheet_parser.CATEGORIES values
+                        "Balanced Hybrid", "Banking and Financial Services", "Healthcare",
+                        "Technology"}  # factsheet_parser.CATEGORIES values
 SIF_FACTSHEET_CATEGORIES = {"Equity Long-Short", "Hybrid Long-Short", "Equity Ex-Top 100 Long-Short",
                             "Active Asset Allocator Long-Short", "Sector Rotation Long-Short"}  # parsers/sif's CATEGORIES
 
@@ -405,6 +406,12 @@ def _parse_portfolio(source: str, info: dict, result: dict, tmp: Path) -> None:
         result.update(status="failed", error=error, log_tail=_tail(log))
         return
     holdings = json.loads(holdings_file.read_text(encoding="utf-8"))
+    # listed shares the parser's own AMFI lists don't cover: from the stock master (pipeline/security_master.py)
+    try:
+        from pipeline import security_master
+        stock_fill = security_master.fill(holdings, info["year"], info["month"])
+    except Exception as e:  # no master, or pyarrow missing: the parse stands as the parser made it
+        stock_fill = {"error": f"{type(e).__name__}: {e}"}
     snapshot = _read_csv(out / "scheme_snapshot.csv")
     funds = [f for cats in holdings.values() for fl in cats.values() for f in fl]
     n_rows = sum(len(v) for f in funds for v in f.values() if isinstance(v, list))
@@ -419,7 +426,7 @@ def _parse_portfolio(source: str, info: dict, result: dict, tmp: Path) -> None:
         checks={"pct_total": _read_csv(out / "pct_total_check.csv"),
                 "unclassified_rows": _read_csv(out / "unclassified_rows.csv", MAX_LIST_ROWS),
                 "amc_reported_totals": _read_csv(out / "amc_reported_totals.csv", MAX_LIST_ROWS)},
-        holdings=holdings,
+        holdings=holdings, stock_fill=stock_fill,
     )
 
 
@@ -992,7 +999,7 @@ def file_merged(source: str) -> dict | None:
     holdings = r.get("holdings") or {}
     fund = describe(source)["fund"]
     cache_path = blob_store.parsed_path(source)[:-len(".json")] + ".merged.json"
-    fingerprint = json.dumps([r.get("finished_at"), blob_store.version(fs_state(fund))])
+    fingerprint = json.dumps([r.get("finished_at"), r.get("stock_fill_at"), blob_store.version(fs_state(fund))])
     cached = blob_store.get_json(cache_path)
     if cached and cached.get("fingerprint") == fingerprint:
         return cached
@@ -1023,19 +1030,19 @@ def merged(year, month: str, rebuild: bool = False, fund: str = "MF") -> dict:
     pf_prefix = month_prefix(PORTFOLIO_TYPE[fund], year, mon)
     out_path = f"{blob_store.MERGED}/{'SIF/' if fund == 'SIF' else ''}{year}/{mon}.json"
     idx = blob_store.get_json(f"{blob_store.PARSED}/{pf_prefix}/_index.json") or {}
-    done = sorted((s, e.get("finished_at")) for s, e in idx.items() if e.get("status") == "done")
+    done = sorted((s, e.get("finished_at"), e.get("stock_fill_at")) for s, e in idx.items() if e.get("status") == "done")
     fingerprint = json.dumps({"portfolio": done, "factsheets": blob_store.version(fs_state(fund))})
     cached = blob_store.get_json(out_path)
     if cached and cached.get("fingerprint") == fingerprint and not rebuild:
         return cached
     with _merge_lock:
         holdings = []
-        for s, _ in done:
+        for s, *_ in done:
             r = blob_store.get_json(blob_store.parsed_path(s))
             if r and r.get("status") == "done":
                 holdings.append(r.get("holdings") or {})
         res = {"year": year, "month": mon, "fund": fund, "fingerprint": fingerprint, "built_at": _now(),
-               "sources": {"portfolio_files": [s for s, _ in done]},
+               "sources": {"portfolio_files": [s for s, *_ in done]},
                **_merge_run(_combine_holdings(holdings), year, mon, fund)}
         blob_store.put_json(out_path, res)
         return res

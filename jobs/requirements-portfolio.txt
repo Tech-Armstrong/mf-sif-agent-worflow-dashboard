@@ -6,4 +6,5 @@ pandas>=2.0,<3.0
 openpyxl>=3.1
 xlrd>=2.0.1      # legacy .xls disclosures
 pyxlsb>=1.0.10   # .xlsb disclosures
+pyarrow>=17      # the stock master (pipeline/security_master.py), a Parquet file in storage
 langsmith>=0.14.17  # the parsers' evaluation checks; MF factsheets are traced when LangSmith is set up (pipeline/traces.py)

@@ -78,6 +78,8 @@ CATEGORIES = {
     "THEMATIC BUSINESS CYCLE": "Business Cycle", "BALANCED ADVANTAGE": "Balanced Advantage",
     "MULTI ASSET ALLOCATION": "Multi Asset", "CONSERVATIVE HYBRID": "Conservative Hybrid",
     "BALANCED HYBRID": "Balanced Hybrid",
+    "SECTORAL BANKING FINANCIAL SERVICES": "Banking and Financial Services",
+    "SECTORAL PHARMA HEALTHCARE": "Healthcare", "SECTORAL TECHNOLOGY": "Technology",
 }
 
 MAX_FUND_PAGES = 3

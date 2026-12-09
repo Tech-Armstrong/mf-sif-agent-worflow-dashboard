@@ -19,6 +19,12 @@ except the factsheet parser when LangSmith is set up (`pipeline/traces.py`, READ
 - **Factsheet:** runs on a temporary copy of this folder, with the PDF at `excel/factsheets/<YEAR>/<MON>/<AMC>.pdf`, as `python factsheet_parser.py --year <YEAR> --month <MON>`. It reads `output/<YEAR>/<MON>/<AMC>/fund_details.csv`. The docling `pages/` and LLM `llm/` caches are kept in storage, so a re-parse is cheap. `API_KEY` / `endpoint` / `deployment_name` come from the app's `AZURE_OPENAI_API_KEY` / `AZURE_OPENAI_ENDPOINT` / `FACTSHEET_DEPLOYMENT` (or `AZURE_OPENAI_DEPLOYMENT`).
 - **Merge:** `python merge_portfolio_factsheet.py --holdings <month's holdings> --factsheets <every factsheet's rows> --year --month`.
 
+## Changed here
+- Sector categories **Banking and Financial Services**, **Healthcare** and **Technology** (the scheme master's
+  `SECTORAL BANKING FINANCIAL SERVICES`, `SECTORAL PHARMA HEALTHCARE`, `SECTORAL TECHNOLOGY`): added to
+  `FUND_CATEGORY_PATTERNS` in `mf_portfolio_parser.py`, `CATEGORIES` in `factsheet_parser.py` and `TRACKED_CATEGORIES`
+  in `parser_evaluator.py`. Keep them when copying newer files over these.
+
 ## Keeping it up to date
 When these files change in Historical-Scheme-Portfolio, copy the same files over them and push. The parse-jobs workflow rebuilds the job images.
 

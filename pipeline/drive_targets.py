@@ -295,20 +295,25 @@ def plan(doc_type: str, amc: str, year, month: str, filename: str) -> dict:
 # ---------- coverage (what's uploaded / missing for a month) ----------
 
 # Fund categories tracked per fund family. Each entry: (name, file-name keywords). SIF categories are named
-# exactly as in sif_scheme_master.xlsx, and a parsed SIF file's own categories come first (_parsed_categories):
+# exactly as in sif_scheme_master.xlsx. A parsed file's own categories (MF or SIF) come first (_parsed_categories):
 # the keywords only place files not parsed yet.
 # "order" tries the more specific names first ("dynamic asset allocation" before "asset allocation").
 MF_CATEGORIES: list[tuple[str, list[str]]] = [
     ("Large Cap", ["large cap", "largecap", "bluechip"]),
     ("Mid Cap", ["mid cap", "midcap"]),
     ("Small Cap", ["small cap", "smallcap"]),
-    ("Flexi Cap", ["flexi cap", "flexicap"]),
+    ("Flexi Cap", ["flexi cap", "flexicap", "flexi"]),
     ("Focused", ["focused", "focus"]),
-    ("Value / Contra", ["value", "contra"]),
+    ("Value", ["value"]),
+    ("Contra", ["contra"]),
     ("Balanced Advantage", ["balanced advantage", "dynamic asset allocation"]),
     ("Multi Asset", ["multi asset", "muilti asset", "multi allocation", "asset allocation", "asset alocation"]),
     ("Business Cycle", ["business cycle", "business cycles"]),
     ("Conservative Hybrid", ["conservative hybrid", "debt hybrid"]),
+    ("Balanced Hybrid", ["balanced hybrid", "balance hybrid"]),
+    ("Banking and Financial Services", ["financial services", "financial service", "bfsi"]),
+    ("Healthcare", ["healthcare", "health care", "pharma", "health and wellness"]),
+    ("Technology", ["technology", "tech", "teck", "digital india", "digital bharat"]),
 ]
 # The official SIF investment strategies, in their official order (equity, debt, hybrid). Use these names exactly.
 SIF_CATEGORIES: list[tuple[str, list[str]]] = [
@@ -325,8 +330,9 @@ SIF_GROUPS = [("Equity", ["Equity Long-Short", "Equity Ex-Top 100 Long-Short", "
               ("Hybrid", ["Active Asset Allocator Long-Short", "Hybrid Long-Short"])]
 CATEGORY_SETS = {
     "mf": {"categories": MF_CATEGORIES, "fallback": None,
-           "order": ["Business Cycle", "Conservative Hybrid", "Balanced Advantage", "Multi Asset",
-                     "Flexi Cap", "Focused", "Value / Contra", "Large Cap", "Mid Cap", "Small Cap"]},
+           "order": ["Banking and Financial Services", "Healthcare", "Technology",
+                     "Business Cycle", "Conservative Hybrid", "Balanced Hybrid", "Balanced Advantage", "Multi Asset",
+                     "Flexi Cap", "Focused", "Contra", "Value", "Large Cap", "Mid Cap", "Small Cap"]},
     "sif": {"categories": SIF_CATEGORIES, "fallback": None,
             # file-name matching tries the more specific names first ("sectoral debt" before "debt")
             "order": ["Equity Ex-Top 100 Long-Short", "Sector Rotation Long-Short", "Sectoral Debt Long-Short",
@@ -344,8 +350,10 @@ def category_of(filename: str, doc_type: str = "Monthly Portfolio Disclosure") -
     cs = _cat_set(doc_type)
     n = f" {_norm(Path(filename).stem if Path(filename).suffix.lower() in {'.xlsx', '.xls', '.csv', '.pdf'} else filename)} "
     keys = dict(cs["categories"])
+    joined = n.replace(" ", "")
     for cat in cs["order"]:
-        if any(f" {k} " in n for k in keys[cat]):
+        # a keyword of two or more words also matches written as one ("MultiAsset", "BusinessCycles")
+        if any(f" {k} " in n or (" " in k and k.replace(" ", "") in joined) for k in keys[cat]):
             return cat
     return cs["fallback"]
 
@@ -386,7 +394,7 @@ def _portfolio_month(doc_type: str, year: int, mon: str) -> dict | None:
     m = _month_folder(doc_type, year, mon)
     if not m:
         return None
-    parsed = _parsed_categories(doc_type, year, mon) if DOC_TYPES[doc_type]["managers"] == "sif" else {}
+    parsed = _parsed_categories(doc_type, year, mon)
     pool = managers_for(doc_type)
     folders = [f for f in _children(m["id"]) if f["mimeType"] == FOLDER_MIME]
     owner = {}
