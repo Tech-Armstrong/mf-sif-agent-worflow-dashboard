@@ -181,6 +181,20 @@ added: an old month keeps what applied then.
 - The master is created from the parsers' lists the first time Stock data (or a fill) needs it.
 - Needs `pyarrow` (in `requirements.txt` and the parse jobs' requirements).
 
+### Load to Neo4j (in the Parsed tab)
+The line under the Parsed tab's bar shows, for the bar's fund type and month, when that month was last loaded into Neo4j,
+and **Load to Neo4j** / **Load again** writes it (`pipeline/neo4j_load.py`, in a background thread of the app).
+- What it loads is the month's merged JSON (the same as **Download merged JSON**): every fund's holdings, the month's AUM and
+  the fund managers from every factsheet so far.
+- The graph is the parser projects' own: MF as Historical-Scheme-Portfolio's `ingestion-pipeline/neo4j_parser.py`
+  (`FUND`, `MONTHLY_SNAPSHOT`, `ASSET_CLASS`, `INSTRUMENT`, `FUND_MANAGER`), SIF as `parsers/sif/ingestion-pipeline/neo4j_parser.py`
+  (the same with `SIF_` names). Both are on one instance and never share a node.
+- A reload replaces that month's holdings and the managers of the funds that have managers in the merged JSON; other months
+  are left alone. SIF statements filed under the wrong month (the parser's date check) are skipped.
+- "The data changed since" means the month was parsed again, filled from Stock data or a factsheet changed after the last load.
+- Settings: `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`, `NEO4J_DATABASE` (default `neo4j`). In Azure, add them to the
+  container app (the password as a secret). The load's state is kept in `state/neo4j/<MF|SIF>/<YEAR>/<MON>.json`.
+
 ### Where the parsers run (`PARSE_RUNNER`)
 - `inline` (default, local): a background thread in the app, one file at a time. Factsheets need docling, which the
   app doesn't install. Set `FACTSHEET_PYTHON` to a Python that has it, for example the Historical-Scheme-Portfolio

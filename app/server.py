@@ -24,7 +24,7 @@ from pydantic import BaseModel
 
 from app import local_files
 from app.agent import is_model_error, make_agent
-from pipeline import blob_store, drive_targets, parse_jobs, security_master, traces
+from pipeline import blob_store, drive_targets, neo4j_load, parse_jobs, security_master, traces
 
 USER_ID = os.getenv("AGENT_USER_ID", "techops")  # Composio user whose Google account is connected
 STATIC = Path(__file__).parent / "static"
@@ -448,6 +448,25 @@ async def stocks_amfi(file: UploadFile = File(...), year: int | None = Form(None
         applied += await run_in_threadpool(_apply_both, y, mon)
     r["applied"] = [a for a in applied if a["files"]]
     return r
+
+
+# ---------- Neo4j: load a month's merged JSON into the graph ----------
+
+@app.get("/api/neo4j/status")
+def neo4j_status(fund: str, year: int, month: str):
+    """The month's last Neo4j load, and whether its merged data changed since."""
+    fund, mon = _month_args(fund, month)
+    return neo4j_load.status(fund, year, mon)
+
+
+@app.post("/api/neo4j/load")
+def neo4j_start(body: ApplyIn):
+    """Load the month's merged JSON (holdings, AUM, fund managers) into Neo4j, in the background."""
+    fund, mon = _month_args(body.fund, body.month)
+    try:
+        return neo4j_load.start(fund, body.year, mon)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.post("/api/session")

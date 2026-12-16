@@ -1022,9 +1022,8 @@ def file_merged(source: str) -> dict | None:
     return out
 
 
-def merged(year, month: str, rebuild: bool = False, fund: str = "MF") -> dict:
-    """Holdings for one month joined with every factsheet's managers and that month's AUM (cached).
-    fund "MF" -> merged/<YEAR>/<MON>.json, "SIF" -> merged/SIF/<YEAR>/<MON>.json."""
+def _merged_key(year, month: str, fund: str) -> tuple:
+    """(fund, year, MON, cache path, done portfolio files, fingerprint) of one month's merged JSON."""
     fund = "SIF" if str(fund).upper() == "SIF" else "MF"
     year, mon = int(year), month.upper()[:3]
     pf_prefix = month_prefix(PORTFOLIO_TYPE[fund], year, mon)
@@ -1032,6 +1031,18 @@ def merged(year, month: str, rebuild: bool = False, fund: str = "MF") -> dict:
     idx = blob_store.get_json(f"{blob_store.PARSED}/{pf_prefix}/_index.json") or {}
     done = sorted((s, e.get("finished_at"), e.get("stock_fill_at")) for s, e in idx.items() if e.get("status") == "done")
     fingerprint = json.dumps({"portfolio": done, "factsheets": blob_store.version(fs_state(fund))})
+    return fund, year, mon, out_path, done, fingerprint
+
+
+def merged_fingerprint(year, month: str, fund: str = "MF") -> str:
+    """What the month's merged JSON is built from: it changes when a file is parsed, filled or a factsheet changes."""
+    return _merged_key(year, month, fund)[-1]
+
+
+def merged(year, month: str, rebuild: bool = False, fund: str = "MF") -> dict:
+    """Holdings for one month joined with every factsheet's managers and that month's AUM (cached).
+    fund "MF" -> merged/<YEAR>/<MON>.json, "SIF" -> merged/SIF/<YEAR>/<MON>.json."""
+    fund, year, mon, out_path, done, fingerprint = _merged_key(year, month, fund)
     cached = blob_store.get_json(out_path)
     if cached and cached.get("fingerprint") == fingerprint and not rebuild:
         return cached

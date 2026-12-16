@@ -144,6 +144,9 @@
   .fs .t { min-width: 0; } .fs .t b { font-weight: 500; display: block; }
   .fs .t small { color: var(--muted); font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .note { font-size: 13px; color: var(--muted); margin-top: 12px; }
+  .nj { display: flex; gap: 10px; align-items: center; padding: 7px 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); min-height: 22px; }
+  .nj button { margin-left: auto; padding: 4px 12px; font-size: 13px; }
+  .nj .ok { color: var(--good); } .nj .err { color: var(--critical); }
   .sk { padding: 14px; display: grid; gap: 18px; }
   .sk h3 { margin: 0 0 6px; font-size: 15px; }
   .sk .h-t select, .sk .h-t input { font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
@@ -317,6 +320,7 @@
       <button type="button" id="pz-stocks" style="margin-left:auto" title="Market cap and sector of this month's listed shares: fill the gaps, load AMFI lists">Stock data</button>
       <button type="button" id="pz-refresh">Refresh</button>
     </div>
+    <div class="nj" id="nj"></div>
     <div class="pz">
       <div class="pz-list" id="pz-list"></div>
       <div class="pz-view" id="pz-view"></div>
@@ -755,6 +759,7 @@ function initParsed() {
 
 async function loadParsed(quiet = false) {
   clearTimeout(pz.timer);
+  if (!quiet) loadNeo4j();
   if (pz.stocks) { if (!quiet) loadStocks(); return; }
   const seq = ++pz.seq;
   if (!quiet) {
@@ -1493,6 +1498,40 @@ function factsheetBody(r) {
   if ((r.exits || []).length) h += `<h4 class="fund-h">Manager exits printed in this factsheet</h4>` +
     smallTable(["Fund", "Manager", "Exit date", "As printed"], r.exits.map(e => [e.scheme_name, e.fund_manager, e.exit_date, e.as_printed]));
   return h;
+}
+
+// ---------- Neo4j: the selected month's merged JSON (holdings, AUM, fund managers) into the graph ----------
+const nj = { seq: 0, timer: null };
+async function loadNeo4j() {
+  clearTimeout(nj.timer);
+  const seq = ++nj.seq, a = skArgs(), box = $("#nj"), label = `${a.fund} ${a.month} ${a.year}`;
+  let st;
+  try { st = await api("/api/neo4j/status?" + new URLSearchParams(a)); }
+  catch (e) { if (seq === nj.seq) box.innerHTML = `<span>Neo4j: <span class="err">${esc(e.message)}</span></span>`; return; }
+  if (seq !== nj.seq) return;
+  const when = s => new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+  const c = st.counts || {}, p = st.progress || {}, running = st.status === "running";
+  let txt, btn = "Load to Neo4j";
+  if (!st.configured) txt = `<span class="err">not set up (NEO4J_URI, NEO4J_USERNAME and NEO4J_PASSWORD are missing in the app's settings)</span>`;
+  else if (running) txt = `<span class="dots">loading ${esc(label)}</span>${p.total ? ` · ${num(p.done, 0)} of ${plural(p.total, "snapshot")}` : ""}`;
+  else if (st.status === "done") {
+    btn = "Load again";
+    const nSkip = (st.skipped || []).length;
+    txt = `<span class="ok">${esc(label)} loaded</span> ${esc(when(st.finished_at))} · ${plural(c.snapshots, "snapshot")}, ${num(c.holdings, 0)} holdings, AUM for ${num(c.with_aum, 0)}, ${plural(c.tenures, "manager tenure")}`
+      + (nSkip ? ` · <span title="${esc(st.skipped.join("\n"))}">${plural(nSkip, "fund")} skipped</span>` : "")
+      + (st.changed ? ` · <span class="err">the data changed since: load again</span>` : "");
+  } else if (st.status === "failed") { btn = "Load again"; txt = `<span class="err" title="${esc(st.log_tail || "")}">last load of ${esc(label)} failed: ${esc(st.error || "")}</span>`; }
+  else txt = `${esc(label)} not loaded yet`;
+  box.innerHTML = `<span>Neo4j${st.configured ? ` (${esc(st.database)})` : ""}: ${txt}</span>`
+    + (st.configured ? `<button type="button" id="nj-load" title="Write this month's holdings, AUM and fund managers to Neo4j. A reload replaces the month's holdings and the funds' managers."${running ? " disabled" : ""}>${btn}</button>` : "");
+  const b = $("#nj-load");
+  if (b) b.onclick = async () => {
+    b.disabled = true;
+    try { await api("/api/neo4j/load", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(a) }); }
+    catch (e) { box.querySelector("span").innerHTML = `Neo4j: <span class="err">${esc(e.message)}</span>`; b.disabled = false; return; }
+    loadNeo4j();
+  };
+  if (running) nj.timer = setTimeout(() => !$("#view-parsed").hidden && loadNeo4j(), 3000);
 }
 
 (async () => {

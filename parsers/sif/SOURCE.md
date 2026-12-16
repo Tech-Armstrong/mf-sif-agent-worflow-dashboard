@@ -10,7 +10,7 @@ their data relative to their own location. This folder's `README.md` is sif-pars
 | `factsheets/manager_tenures.py`, `manager_exits.py` | merge, and exit dates (`../factsheet_exits.py <pdf> <in> <out> sif/factsheets`) |
 | `merge_portfolio_factsheet.py` | SIF merged JSON |
 
-Not used by the app: `factsheets/factsheet_portfolio.py` (portfolios read from the factsheet), `ingestion-pipeline/` (Neo4j).
+Not used by the app: `factsheets/factsheet_portfolio.py` (portfolios read from the factsheet). `ingestion-pipeline/` (Neo4j) is not run by the app either: `pipeline/neo4j_load.py` loads the same graph from the app's merged JSON (Parsed tab, Load to Neo4j); keep the two in step.
 
 `pipeline/parse_jobs.py` runs each parser once per uploaded file, in its own process:
 
