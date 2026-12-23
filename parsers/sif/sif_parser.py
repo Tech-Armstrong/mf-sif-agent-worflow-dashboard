@@ -46,7 +46,9 @@ FROM_FACTSHEET_SUFFIX = " (from factsheet).xlsx"
 
 ROOT = ARGS.root
 OUT_DIR = ARGS.out_dir
-MARKET_CAP_ROOT = PROJECT_ROOT / "market_cap_mapping"
+# MARKET_CAP_DIR (set by the app's parse jobs): a folder laid out like market_cap_mapping/ that also holds the
+# AMFI lists loaded into storage; unset, this folder's own lists
+MARKET_CAP_ROOT = Path(os.environ["MARKET_CAP_DIR"]) if os.environ.get("MARKET_CAP_DIR") else PROJECT_ROOT / "market_cap_mapping"
 sys.path.insert(0, str(PROJECT_ROOT / "industry_sector_mapping"))
 from industry_sector import add_sector_columns  # SEBI industry -> sector
 # built by scheme_master_mapping/build_sif_scheme_master.py; SIFs are not in the MF scheme_master.xlsx

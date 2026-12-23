@@ -22,6 +22,10 @@ Not used by the app: `factsheets/factsheet_portfolio.py` (portfolios read from t
   The docling and LLM caches are kept in storage, as for MF.
 - **Merge:** `python merge_portfolio_factsheet.py --holdings <holdings> --factsheets <every SIF factsheet's rows> --year --month`.
 
+## Changed here
+- `sif_parser.py`: `MARKET_CAP_ROOT` is `MARKET_CAP_DIR` when that is set (the app sets it to a copy of
+  `market_cap_mapping/` plus the AMFI lists loaded in Stock data: `pipeline/amfi_lists.py`); unset, as before.
+
 ## Keeping it up to date
 Copy the changed files over these and push; the parse-jobs workflow rebuilds both job images.
 

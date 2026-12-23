@@ -396,7 +396,12 @@ def _parse_portfolio(source: str, info: dict, result: dict, tmp: Path) -> None:
     out.mkdir()
     if not blob_store.download(source, inp / str(info["year"]) / info["month"] / folder / info["name"]):
         raise FileNotFoundError(f"{source} is no longer in storage")
-    log, rc = _exec([sys.executable, script, inp, out], tmp, TIMEOUT_S[PORTFOLIO], {}, [inp])
+    # the parser's own AMFI market-cap lists plus the half-years loaded in Stock data (pipeline/amfi_lists.py);
+    # None (storage unreadable): the parser reads its own lists
+    from pipeline import amfi_lists
+    lists = amfi_lists.parser_dir(info["fund"])
+    env = {"MARKET_CAP_DIR": str(lists)} if lists else {}
+    log, rc = _exec([sys.executable, script, inp, out], tmp, TIMEOUT_S[PORTFOLIO], env, [inp])
 
     holdings_file = out / "holdings.json"
     skipped = [ln for ln in log.splitlines() if ln.startswith(("SKIPPED FILE", "ERROR:"))]

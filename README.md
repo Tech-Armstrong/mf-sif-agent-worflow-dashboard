@@ -172,7 +172,11 @@ Derivatives, foreign and unlisted shares are not checked: they have neither by d
 
 ### Stock data (in the Parsed tab: the stock master, market cap and sector)
 The parsers classify each listed share with the AMFI half-yearly market cap lists they carry
-(`parsers/*/market_cap_mapping`). New listings between two lists, and the current half-year's list before AMFI
+(`parsers/*/market_cap_mapping`), plus the half-years loaded with **Load AMFI list** that they don't carry
+(`pipeline/amfi_lists.py`): before a portfolio parse, the lists in `reference/amfi/` are added to a copy of the parser's
+folder, with the NSE sector columns, and the parser reads that copy (`MARKET_CAP_DIR`). A half-year the parser carries
+is always read from its own file. So a new list, or an old year's (2020-2023 were loaded this way), needs no push.
+New listings between two lists, and the current half-year's list before AMFI
 publishes it, are covered by the **stock master**, `reference/security_master.parquet` in storage
 (`pipeline/security_master.py`). It holds one row per stock per date it applies from (`as_of`), and rows are only
 added: an old month keeps what applied then.
@@ -190,7 +194,8 @@ added: an old month keeps what applied then.
   and **Save and fill**: they go into the master and that month's parsed files (MF and SIF) are filled at once,
   without parsing the Excel again. **Fill from master** does the same for a month after the master changed.
 - **Load AMFI list** (also in Stock data) takes the Excel as AMFI publishes it; its half-year comes from the title row. The months that
-  use it are corrected straight away (e.g. the December list, out in January, fixes July-December).
+  use it are corrected straight away (e.g. the December list, out in January, fixes July-December), and the portfolio
+  parsers read it from then on (within a minute, `amfi_lists.CHECK_S`).
 - The master is created from the parsers' lists the first time Stock data (or a fill) needs it.
 - Needs `pyarrow` (in `requirements.txt` and the parse jobs' requirements).
 

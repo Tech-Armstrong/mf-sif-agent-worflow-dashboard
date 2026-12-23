@@ -29,9 +29,14 @@ except the factsheet parser when LangSmith is set up (`pipeline/traces.py`, READ
 - **Aggressive Hybrid** (`AGGRESSIVE HYBRID`, also its older names Equity Hybrid / Hybrid Equity / Equity & Debt, not the
   Aggressive Hybrid FOFs) and **Multi Cap** (`MULTI CAP`, not the Multicap index funds), in the same three places.
 
+- `mf_portfolio_parser.py`: `MARKET_CAP_ROOT` is `MARKET_CAP_DIR` when that is set (the app sets it to a copy of
+  `excel/market_cap_mapping/` plus the AMFI lists loaded in Stock data: `pipeline/amfi_lists.py`); unset, as before.
+
 ## Keeping it up to date
 When these files change in Historical-Scheme-Portfolio, copy the same files over them and push. The parse-jobs workflow rebuilds the job images.
 
-- **New market-cap list:** the parser needs `market_cap_<June|December>_<YEAR>.xlsx` for the disclosure's half-year. If it's missing, that file fails to parse.
+- **New market-cap list:** the parser needs `market_cap_<June|December>_<YEAR>.xlsx` for the disclosure's half-year
+  (if none, an earlier one; with no earlier one, that file fails to parse). Load it in the app (Parsed tab, Stock data,
+  **Load AMFI list**): the parsers read it from storage, no push needed. Lists copied in here take precedence.
 - **New AMC:** the AMC folder name must be a key in `AMC_STD` in `mf_portfolio_parser.py`. If the app's AMC name (in `pipeline/drive_targets.AMCS`) differs, add it to `PARSER_AMC_FOLDER` in `pipeline/parse_jobs.py`.
 - **New fund in a category:** add it to `scheme_master.xlsx`. The factsheet parser only keeps funds listed there.
