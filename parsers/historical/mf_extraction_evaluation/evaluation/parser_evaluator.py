@@ -15,6 +15,7 @@ TRACKED_CATEGORIES = {
     "BALANCED HYBRID": "Balanced Hybrid",
     "SECTORAL BANKING FINANCIAL SERVICES": "Banking and Financial Services",
     "SECTORAL PHARMA HEALTHCARE": "Healthcare", "SECTORAL TECHNOLOGY": "Technology",
+    "THEMATIC ENERGY": "Energy", "AGGRESSIVE HYBRID": "Aggressive Hybrid", "MULTI CAP": "Multi Cap",
 }
 
 

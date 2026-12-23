@@ -80,14 +80,26 @@ The left panel picks where files go. `pipeline/drive_targets.py` finds the folde
 
 | Type | Destination | Name in Drive |
 |---|---|---|
-| Monthly Portfolio Disclosure | `Historical MF Monthly Portfolio/<YYYY>/<MON>/<AMC folder>/`, each file to its own AMC | as uploaded |
+| Monthly Portfolio Disclosure | `Historical MF Monthly Portfolio/<YYYY>/<MON>/<AMC folder>/`, each file to its own AMC | `<Scheme> - <MON> <YYYY>.xlsx` (e.g. `SBI Large Cap Fund - NOV 2026.xlsx`) |
 | Factsheet | `Historical MF Factsheets/<YYYY>/<MON>/`, one file per AMC | `<AMC>.pdf` |
-| SIF Monthly Portfolio Disclosure | `Historical SIF Monthly Portfolio/<YYYY>/<MON>/<SIF folder>/`, each file to its own SIF | as uploaded |
+| SIF Monthly Portfolio Disclosure | `Historical SIF Monthly Portfolio/<YYYY>/<MON>/<SIF folder>/`, each file to its own SIF | `<Scheme> - <MON> <YYYY>.xlsx` (e.g. `Altiva Hybrid Long-Short Fund - NOV 2026.xlsx`) |
 | SIF Factsheet | `Historical SIF Factsheet/<YYYY>/<MON>/`, one file per SIF | `<SIF> Factsheet.pdf` (e.g. `Altiva Factsheet.pdf`) |
 
 - The page picks **Fund** (MF / SIF) and **Type** (Monthly Portfolio / Factsheet). MF types use the 24 AMCs (`AMCS`), SIF types the 19 SIFs (`SIFS`); Altiva matches "Edelweiss …" file names only under SIF types, MSIF (Mahindra Manulife) matches "MSIF …".
 - A PDF uploaded as a Monthly Portfolio Disclosure that reads like a factsheet ("Fund Facts", fund manager + AUM) is sent back to go up as a Factsheet, since portfolio PDFs are stored but not parsed.
 - SIF coverage columns are strategies (Equity Long-Short, Ex-Top 100, Hybrid, Active Asset Allocator, …); files whose name doesn't say the strategy (e.g. `SIF Platinum Monthly Portfolio.xlsx`) count as "Other". The `2025-old` / `2026-old` folders are ignored.
+
+**Portfolio file names** (`pipeline/portfolio_names.py`). Every portfolio disclosure is saved as `<Scheme> - <MON> <YYYY>.<ext>`,
+the scheme named as in the parsers' scheme masters (`parsers/sif/scheme_master_mapping/sif_scheme_master.xlsx`,
+`parsers/historical/excel/scheme_master_mapping/scheme_master.xlsx`), so the Coverage tab places it before it is parsed.
+- The scheme is found from the AMC's file name: the scheme name's own words (`DSP Natural Resources and New Energy Fund Portfolio 2024-04`),
+  else the category keywords and short forms (`SBI_Large_Nov2026`, `Kotak_Bal_Adv`, `bluechip`) when the AMC/SIF has one scheme in that
+  category, else a SIF's only scheme (`msif portfolio nov 2026` -> `MSIF Equity Long-Short Fund`).
+- When that doesn't settle it (`mabff_30nov2026.xlsx`), the agent asks which scheme it is. One workbook with several schemes is saved as
+  `<AMC/SIF> - All schemes - <MON> <YYYY>.xlsx`. A scheme not in the scheme master is used as typed, with a warning on the approval card.
+- A month or year in the AMC's file name that isn't the upload's (`…_30November2025_…` uploaded as NOV 2026) stops the upload until the user
+  confirms; the approval card then still shows the warning.
+- Files uploaded before this keep their names. A new scheme belongs in the scheme master (the parser needs it too).
 
 - Each file goes to ONE selected AMC, matched by file name or contents; the agent asks when unsure. If a file name names a different AMC than the one chosen, the upload is sent back before approval.
 - AMC folders are matched by keyword (`AMCS` in `pipeline/drive_targets.py`), so `HDFC Mutual fund ` and `Canara Robeco` still match.
@@ -98,12 +110,13 @@ The left panel picks where files go. `pipeline/drive_targets.py` finds the folde
 ### Coverage tab (what's uploaded / missing)
 Read-only view of Drive for any Year/Month:
 - **Monthly Portfolio Disclosure:** AMC × fund-category grid (Large, Mid, Small, Flexi, Focused, Value, Contra,
-  Balanced Advantage, Multi Asset, Business Cycle, Conservative Hybrid, Balanced Hybrid, Banking and Financial Services, Healthcare,
-  Technology). A category counts as *expected* if the AMC
+  Multi Cap, Balanced Advantage, Multi Asset, Business Cycle, Conservative Hybrid, Balanced Hybrid, Aggressive Hybrid, Banking and
+  Financial Services, Healthcare, Technology, Energy). A category counts as *expected* if the AMC
   had it in any of the previous 3 months (`LOOKBACK_MONTHS`); otherwise it shows as not offered.
 - **Factsheet:** one tile per AMC, uploaded or missing.
 - A parsed file's categories come from the parser, which reads the fund names inside it. Files not parsed yet are placed by
-  file name (`MF_CATEGORIES` in `pipeline/drive_targets.py`, including common typos and joined words like `MultiAsset`).
+  their standard name's scheme (scheme master), else by file name keywords (`MF_CATEGORIES` in `pipeline/drive_targets.py`,
+  including common typos and joined words like `MultiAsset`).
   Files that match no category are listed under the grid.
 - First load of a month takes about 20 s; results are cached for 5 minutes (**Refresh** re-reads Drive).
 
@@ -213,7 +226,10 @@ parsers or job code. The jobs themselves are created once, as shown below.
 #### One-time Azure setup (portal)
 1. **Container App Jobs → Create**, once for each job:
    - Name `parse-portfolio` (then `parse-factsheet`), resource group `MF-SIF-DATA-EXTRACTION`, and the same Container Apps environment as the app.
-   - Trigger type **Event-driven**. Replica timeout `1800` (portfolio) or `3600` (factsheet). Retry limit `0`. Polling interval `30`. Max executions `1`.
+   - Trigger type **Event-driven**. Replica timeout `1800` (portfolio) or `3600` (factsheet). Retry limit `0`.
+     Polling interval `20`. Max executions `5` (portfolio: up to five executions at once, each taking up to 20 files;
+     results and the status index are written with ETag checks, so they run side by side) or `1` (factsheet).
+     Leave Parallelism and Completion count at `1`.
    - Container: choose "Use quickstart image" for now; the workflow replaces it. CPU and memory as in the table above.
 2. Open each job:
    - **Secrets**: add `storage-conn` (the full storage connection string). For `parse-factsheet`, also add `openai-key` (the Azure OpenAI key).

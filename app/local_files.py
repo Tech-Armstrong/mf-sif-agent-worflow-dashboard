@@ -240,12 +240,16 @@ def make_local_tools(user_id: str) -> list:
 
     @tool
     def upload_file_to_drive(file_id: str, doc_type: str, amc: str, year: int, month: str,
-                             config: RunnableConfig) -> str:
+                             config: RunnableConfig, scheme: str = "", confirm_date: bool = False) -> str:
         """Upload ONE file the user uploaded in this chat to the Drive folder for one AMC or SIF.
         doc_type: "Monthly Portfolio Disclosure", "Factsheet", "SIF Monthly Portfolio Disclosure" or "SIF Factsheet".
         amc: an AMC name (MF types) or SIF name (SIF types) from the page's list.
-        year: e.g. 2026. month: JAN..DEC. The destination folder and factsheet name are found automatically
-        (portfolio -> <root>/<year>/<month>/<AMC or SIF folder>/, factsheet -> <root>/<year>/<month>/<name>.pdf)."""
+        year: e.g. 2026. month: JAN..DEC. The destination folder and the saved name are found automatically
+        (portfolio -> <root>/<year>/<month>/<AMC or SIF folder>/<Scheme> - <MON> <YEAR>.xlsx,
+        factsheet -> <root>/<year>/<month>/<name>.pdf).
+        scheme: portfolios only, leave empty unless the tool asked: the scheme the user named, or "All schemes" for
+        a workbook with several schemes. confirm_date: true only after the user confirmed that a file whose name
+        gives another month or year really is this month's portfolio."""
         try:
             path = resolve(_thread(config), file_id)
         except Exception as e:
@@ -256,7 +260,7 @@ def make_local_tools(user_id: str) -> list:
             return (f"Not uploaded ({file_id}): this PDF is a factsheet, not a monthly portfolio disclosure. "
                     f"Upload it with doc_type \"{fs_type}\" instead (tell the user the page's Type should be "
                     f"{fs_type}).")
-        p = drive_targets.plan(doc_type, amc, year, month, path.name)
+        p = drive_targets.plan(doc_type, amc, year, month, path.name, scheme, confirm_date)
         if not p["ok"]:
             return f"Not uploaded ({file_id} -> {amc}): {p['error']}"
         staged = path

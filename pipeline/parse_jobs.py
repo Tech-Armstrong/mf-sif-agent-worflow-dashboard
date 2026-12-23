@@ -309,7 +309,7 @@ def _run(source: str, scope: str = "uploaded", force: bool = False, only: list[s
 FACTSHEET_CATEGORIES = {"Large Cap", "Mid Cap", "Small Cap", "Flexi Cap", "Focused", "Value", "Contra",
                         "Business Cycle", "Balanced Advantage", "Multi Asset", "Conservative Hybrid",
                         "Balanced Hybrid", "Banking and Financial Services", "Healthcare",
-                        "Technology"}  # factsheet_parser.CATEGORIES values
+                        "Technology", "Energy", "Aggressive Hybrid", "Multi Cap"}  # factsheet_parser.CATEGORIES values
 SIF_FACTSHEET_CATEGORIES = {"Equity Long-Short", "Hybrid Long-Short", "Equity Ex-Top 100 Long-Short",
                             "Active Asset Allocator Long-Short", "Sector Rotation Long-Short"}  # parsers/sif's CATEGORIES
 

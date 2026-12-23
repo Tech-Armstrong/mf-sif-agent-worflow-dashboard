@@ -1,9 +1,10 @@
 """Where each document type lives in Google Drive, and how to find the exact folder.
 
 Layouts (as they exist in Drive):
-  Monthly Portfolio Disclosure:     Historical MF Monthly Portfolio  / <YYYY> / <MON> / <AMC folder> / <file as uploaded>
+  Monthly Portfolio Disclosure:     Historical MF Monthly Portfolio  / <YYYY> / <MON> / <AMC folder> / <Scheme> - <MON> <YYYY>.xlsx
   Factsheet:                        Historical MF Factsheets         / <YYYY> / <MON> / <AMC name>.pdf
-  SIF Monthly Portfolio Disclosure: Historical SIF Monthly Portfolio / <YYYY> / <MON> / <SIF folder> / <file as uploaded>
+  SIF Monthly Portfolio Disclosure: Historical SIF Monthly Portfolio / <YYYY> / <MON> / <SIF folder> / <Scheme> - <MON> <YYYY>.xlsx
+  (portfolio names: pipeline/portfolio_names.py; files uploaded before it keep the AMC's name)
   SIF Factsheet:                    Historical SIF Factsheet         / <YYYY> / <MON> / <SIF short name> Factsheet.pdf
 
 Folders are never created here: if one is missing, planning fails and the user is told.
@@ -66,7 +67,7 @@ AMCS: dict[str, list[str]] = {
     "Jio BlackRock Mutual Fund": ["jio", "jioblackrock", "jio blackrock"],
     "Kotak Mahindra Mutual Fund": ["kotak"],
     "Mirae Asset Mutual Fund": ["mirae"],
-    "Motilal Oswal Mutual Fund": ["motilal"],
+    "Motilal Oswal Mutual Fund": ["motilal", "mothilal"],  # older Drive folders: "Mothilal Oswal Mutual Fund"
     "Nippon India Mutual Fund": ["nippon"],
     "PGIM Mutual Fund": ["pgim"],
     "Parag Parikh Mutual Fund": ["parag parikh", "ppfas"],
@@ -238,9 +239,12 @@ def _child_folder(parent_id: str, name: str) -> dict | None:
 
 # ---------- planning ----------
 
-def plan(doc_type: str, amc: str, year, month: str, filename: str) -> dict:
+def plan(doc_type: str, amc: str, year, month: str, filename: str, scheme: str | None = None,
+         confirm_date: bool = False) -> dict:
     """Resolve the Drive destination for one file. Never writes to Drive.
-    Returns {ok, folder_id, path, upload_name, warning?} or {ok: False, error}."""
+    Returns {ok, folder_id, path, upload_name, warning?} or {ok: False, error, ask?}. A portfolio is named
+    "<Scheme> - <MON> <YYYY>.<ext>" (portfolio_names.standard_name); "ask" means the user has to say which scheme it
+    is (scheme=...) or confirm a month/year in the file name that isn't the upload's (confirm_date=True)."""
     if doc_type not in DOC_TYPES:
         return {"ok": False, "error": f"Unknown type '{doc_type}'. Use one of {list(DOC_TYPES)}."}
     amc_name = canonical_amc(amc or "", doc_type)
@@ -257,6 +261,7 @@ def plan(doc_type: str, amc: str, year, month: str, filename: str) -> dict:
 
     cfg = DOC_TYPES[doc_type]
     path = [cfg["root"]]
+    warnings = []
     try:
         node = cfg["root_id"]
         for part in (yr, mon):
@@ -276,8 +281,16 @@ def plan(doc_type: str, amc: str, year, month: str, filename: str) -> dict:
                 return {"ok": False, "error": f"More than one folder matches {amc_name} in {'/'.join(path)}: "
                                               f"{[h['name'].strip() for h in hits]}. Remove the extra one."}
             node, path = hits[0]["id"], path + [hits[0]["name"].strip()]
-            upload_name = filename
-            same = [f["name"] for f in _children(node) if _norm(f["name"]) == _norm(filename)]
+            from pipeline import portfolio_names
+
+            named = portfolio_names.standard_name(doc_type, amc_name, int(yr), mon, filename, scheme, confirm_date)
+            if not named["ok"]:
+                return {"ok": False, "ask": named.get("ask", False), "error": named["error"],
+                        **({"choices": named["choices"]} if named.get("choices") else {})}
+            upload_name = named["name"]
+            if named.get("warning"):
+                warnings.append(named["warning"])
+            same = [f["name"] for f in _children(node) if _norm(f["name"]) == _norm(upload_name)]
         else:  # amc_file: factsheet named after the AMC/SIF, directly in the month folder
             stem = cfg["file_name"].format(name=amc_name, short=SIF_SHORT.get(amc_name, amc_name))
             upload_name = stem + (Path(filename).suffix.lower() or ".pdf")
@@ -288,7 +301,9 @@ def plan(doc_type: str, amc: str, year, month: str, filename: str) -> dict:
 
     out = {"ok": True, "folder_id": node, "path": "/".join(path), "upload_name": upload_name}
     if same:
-        out["warning"] = f"Already in this folder: {same}. Uploading adds another copy."
+        warnings.append(f"Already in this folder: {same}. Uploading adds another copy.")
+    if warnings:
+        out["warning"] = " ".join(warnings)
     return out
 
 
@@ -303,6 +318,7 @@ MF_CATEGORIES: list[tuple[str, list[str]]] = [
     ("Mid Cap", ["mid cap", "midcap"]),
     ("Small Cap", ["small cap", "smallcap"]),
     ("Flexi Cap", ["flexi cap", "flexicap", "flexi"]),
+    ("Multi Cap", ["multi cap", "multicap"]),
     ("Focused", ["focused", "focus"]),
     ("Value", ["value"]),
     ("Contra", ["contra"]),
@@ -311,9 +327,11 @@ MF_CATEGORIES: list[tuple[str, list[str]]] = [
     ("Business Cycle", ["business cycle", "business cycles"]),
     ("Conservative Hybrid", ["conservative hybrid", "debt hybrid"]),
     ("Balanced Hybrid", ["balanced hybrid", "balance hybrid"]),
+    ("Aggressive Hybrid", ["aggressive hybrid", "agressive hybrid", "equity hybrid", "hybrid equity", "equity debt"]),
     ("Banking and Financial Services", ["financial services", "financial service", "bfsi"]),
     ("Healthcare", ["healthcare", "health care", "pharma", "health and wellness"]),
     ("Technology", ["technology", "tech", "teck", "digital india", "digital bharat"]),
+    ("Energy", ["energy", "natural resources", "power infra", "power and infra"]),
 ]
 # The official SIF investment strategies, in their official order (equity, debt, hybrid). Use these names exactly.
 SIF_CATEGORIES: list[tuple[str, list[str]]] = [
@@ -330,9 +348,9 @@ SIF_GROUPS = [("Equity", ["Equity Long-Short", "Equity Ex-Top 100 Long-Short", "
               ("Hybrid", ["Active Asset Allocator Long-Short", "Hybrid Long-Short"])]
 CATEGORY_SETS = {
     "mf": {"categories": MF_CATEGORIES, "fallback": None,
-           "order": ["Banking and Financial Services", "Healthcare", "Technology",
-                     "Business Cycle", "Conservative Hybrid", "Balanced Hybrid", "Balanced Advantage", "Multi Asset",
-                     "Flexi Cap", "Focused", "Contra", "Value", "Large Cap", "Mid Cap", "Small Cap"]},
+           "order": ["Banking and Financial Services", "Healthcare", "Technology", "Energy",
+                     "Business Cycle", "Conservative Hybrid", "Balanced Hybrid", "Aggressive Hybrid",
+                     "Balanced Advantage", "Multi Asset", "Multi Cap", "Flexi Cap", "Focused", "Contra", "Value", "Large Cap", "Mid Cap", "Small Cap"]},
     "sif": {"categories": SIF_CATEGORIES, "fallback": None,
             # file-name matching tries the more specific names first ("sectoral debt" before "debt")
             "order": ["Equity Ex-Top 100 Long-Short", "Sector Rotation Long-Short", "Sectoral Debt Long-Short",
@@ -346,12 +364,19 @@ def _cat_set(doc_type: str) -> dict:
     return CATEGORY_SETS[DOC_TYPES[doc_type]["managers"]]
 
 
+# words that rule a category out ("HDFC NIFTY500 Multicap 50:25:25 Index Fund" is an index fund, not Multi Cap;
+# "ICICI Prudential Aggressive Hybrid Active FOF" a fund of funds), as the MF parser's FUND_CATEGORY_PATTERNS
+NOT_IF = {"Multi Cap": ["index"], "Aggressive Hybrid": ["fof", "fund of funds"]}
+
+
 def category_of(filename: str, doc_type: str = "Monthly Portfolio Disclosure") -> str | None:
     cs = _cat_set(doc_type)
     n = f" {_norm(Path(filename).stem if Path(filename).suffix.lower() in {'.xlsx', '.xls', '.csv', '.pdf'} else filename)} "
     keys = dict(cs["categories"])
     joined = n.replace(" ", "")
     for cat in cs["order"]:
+        if any(f" {w} " in n for w in NOT_IF.get(cat, [])):
+            continue
         # a keyword of two or more words also matches written as one ("MultiAsset", "BusinessCycles")
         if any(f" {k} " in n or (" " in k and k.replace(" ", "") in joined) for k in keys[cat]):
             return cat
@@ -391,6 +416,8 @@ def _portfolio_month(doc_type: str, year: int, mon: str) -> dict | None:
     """{amc: {"folder": drive name, "files": {category: [file names]}, "other": [...]}} or None if no month folder."""
     from concurrent.futures import ThreadPoolExecutor
 
+    from pipeline import portfolio_names
+
     m = _month_folder(doc_type, year, mon)
     if not m:
         return None
@@ -414,7 +441,9 @@ def _portfolio_month(doc_type: str, year: int, mon: str) -> dict | None:
             if c["mimeType"] == FOLDER_MIME:
                 continue
             name = c["name"].strip()
-            cats = parsed.get((amc, name)) or [cat for cat in [category_of(name, doc_type)] if cat]
+            # the parser's categories, else the scheme master's for a standard name, else the name's keywords
+            cats = parsed.get((amc, name)) or [cat for cat in [portfolio_names.category_of_name(doc_type, amc, name)
+                                                               or category_of(name, doc_type)] if cat]
             for cat in cats:
                 files.setdefault(cat, []).append(name)
             if not cats:

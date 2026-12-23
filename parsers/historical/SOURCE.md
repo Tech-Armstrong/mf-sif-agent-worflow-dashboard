@@ -24,6 +24,10 @@ except the factsheet parser when LangSmith is set up (`pipeline/traces.py`, READ
   `SECTORAL BANKING FINANCIAL SERVICES`, `SECTORAL PHARMA HEALTHCARE`, `SECTORAL TECHNOLOGY`): added to
   `FUND_CATEGORY_PATTERNS` in `mf_portfolio_parser.py`, `CATEGORIES` in `factsheet_parser.py` and `TRACKED_CATEGORIES`
   in `parser_evaluator.py`. Keep them when copying newer files over these.
+- Thematic category **Energy** (the scheme master's `THEMATIC ENERGY`: Energy Opportunities, Natural Resources and New
+  Energy, Resources & Energy, Power & Infra), in the same three places.
+- **Aggressive Hybrid** (`AGGRESSIVE HYBRID`, also its older names Equity Hybrid / Hybrid Equity / Equity & Debt, not the
+  Aggressive Hybrid FOFs) and **Multi Cap** (`MULTI CAP`, not the Multicap index funds), in the same three places.
 
 ## Keeping it up to date
 When these files change in Historical-Scheme-Portfolio, copy the same files over them and push. The parse-jobs workflow rebuilds the job images.

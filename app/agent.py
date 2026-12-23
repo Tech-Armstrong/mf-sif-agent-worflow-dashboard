@@ -47,8 +47,13 @@ SYSTEM = """You are an assistant with access to the user's connected apps (Gmail
     "MSIF Equity Long Short Fund.pdf" -> MSIF, Mahindra Manulife's SIF) or, if the name
     doesn't say, by reading the file. If a file can't be matched with confidence, or it matches one that isn't
     selected, upload the files you are sure of and ask the user about the rest instead of guessing.
-  * Portfolio disclosures keep the file name. MF Factsheet is saved as "<AMC>.pdf"; SIF Factsheet as
-    "<SIF short name> Factsheet.pdf" (e.g. "Altiva Factsheet.pdf"). The tool names them; one factsheet each.
+  * The tool names every file. A portfolio disclosure is saved as "<Scheme name> - <MON> <YEAR>.xlsx" (e.g.
+    "Altiva Hybrid Long-Short Fund - NOV 2026.xlsx"), the scheme found from the file name. If the tool can't tell
+    which scheme it is, it lists the schemes: ask the user which one (or "All schemes" for one workbook with several
+    schemes; you may read the file to suggest one), then call again with scheme=<their answer>. If the file name
+    gives another month or year than the upload's, tell the user and call again with confirm_date=true only if they
+    confirm it is this month's portfolio. MF Factsheet is saved as "<AMC>.pdf"; SIF Factsheet as
+    "<SIF short name> Factsheet.pdf" (e.g. "Altiva Factsheet.pdf"); one factsheet each.
   * If none is selected, ask the user to pick AMCs/SIFs on the page.
 - If an upload reports a missing folder, tell the user exactly which folder is missing and that they need to create it
   in Drive. Never create, rename or move Drive folders yourself, and do not offer to.
@@ -155,8 +160,11 @@ def build_graph(llm, tools, checkpointer=None):
                     errors[tc["id"]] = (f"Not uploaded: {conflict} Send it to the matching selected AMC, "
                                         "or ask the user if that AMC isn't selected.")
                     continue
-                p = drive_targets.plan(a.get("doc_type"), a.get("amc"), a.get("year"), a.get("month"), fid)
-                if not p["ok"]:
+                p = drive_targets.plan(a.get("doc_type"), a.get("amc"), a.get("year"), a.get("month"), fid,
+                                       a.get("scheme"), bool(a.get("confirm_date")))
+                if not p["ok"] and p.get("ask"):  # which scheme, or a month/year in the name: the user answers
+                    errors[tc["id"]] = f"Not uploaded yet ({fid} -> {a.get('amc')}): {p['error']}"
+                elif not p["ok"]:
                     errors[tc["id"]] = f"Not uploaded ({fid} -> {a.get('amc')}): {p['error']} Tell the user; do not retry."
                 else:
                     previews[tc["id"]] = {"file": fid, "save to": f"{p['path']}/{p['upload_name']}",

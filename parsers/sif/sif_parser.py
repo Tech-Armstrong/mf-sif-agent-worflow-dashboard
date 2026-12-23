@@ -1045,6 +1045,22 @@ def scheme_title(toptxt, sheet):
     return canonical_scheme_name(sheet)
 
 
+def statement_date_check(dval, text, year, month_num):
+    """"OK", or "MISMATCH: statement is for <Month> [<year>]" when the statement's date (the cell's date, else the title
+    line's text) isn't in the folder's month and year. A month or year that isn't printed isn't checked."""
+    if dval is not None and pd.notna(dval):
+        got_month, got_year = dval.month, dval.year
+    else:
+        got_month, at = next(((n, m) for n, name in MONTH_NAME.items()
+                              if (m := re.search(r'\b' + name[:3], text, re.I))), (None, None))
+        # the year printed after the month ("November 30, 2025"), else before it
+        y = re.search(r'(?<!\d)20\d\d(?!\d)', text[at.end():]) or re.search(r'(?<!\d)20\d\d(?!\d)', text) if at else None
+        got_year = int(y.group()) if y else None
+    if got_month in (None, month_num) and got_year in (None, year):
+        return "OK"
+    return f"MISMATCH: statement is for {MONTH_NAME[got_month].title()}{f' {got_year}' if got_year else ''}"
+
+
 def parse_sheet(f, xf, sheet, df, hdr, portfolio_sheets):
     parts = re.split(r"[\\/]", os.path.normpath(f))
 
@@ -1573,10 +1589,9 @@ def parse_sheet(f, xf, sheet, df, hdr, portfolio_sheets):
                 derivative_disclosure_rows=int((H.record_type != "HOLDING").sum() + (~H.included_in_net_assets & (H.record_type == "HOLDING")).sum()))
     snap["mv_reconciliation_diff_lakhs"] = round(snap["sum_market_value_lakhs"] - grand[0], 4) if grand[0] is not None else None
     snap["recon_status"] = "OK" if snap["mv_reconciliation_diff_lakhs"] is not None and abs(snap["mv_reconciliation_diff_lakhs"]) < 1 else ("NO MARKET VALUE IN SOURCE" if grand[0] is None else "CHECK")
-    # File filed under the wrong month folder (Apex MAR 2026 folder holds the "as on May 31, 2026" statement)
-    reported_month = dval.month if dval is not None and pd.notna(dval) else next(
-        (n for n, name in MONTH_NAME.items() if re.search(r'\b' + name[:3], reported_date, re.I)), None)
-    snap["date_check"] = "OK" if reported_month in (None, month_num) else f"MISMATCH: statement is for {MONTH_NAME[reported_month].title()}"
+    # File filed under the wrong month folder (Apex MAR 2026 folder holds the "as on May 31, 2026" statement), or under
+    # the right month of another year (Altiva NOV 2026 folder held the "AS ON NOVEMBER 30, 2025" statement)
+    snap["date_check"] = statement_date_check(dval, reported_date, year, month_num)
     if snap["date_check"] != "OK":
         print(f"  WARNING: {snap['date_check']} but filed under {month} ({reported_date!r})")
     T = pd.DataFrame(totals); T["source_file"] = snap["source_file"]

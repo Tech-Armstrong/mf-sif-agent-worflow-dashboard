@@ -1587,6 +1587,8 @@ FUND_CATEGORY_PATTERNS = [
     (r"\bmid[\s-]*cap\b", "Mid Cap"),
     (r"\bsmall\s*cap\b", "Small Cap"),
     (r"\bflexi\s*cap\b", "Flexi Cap"),
+    # MULTI CAP in the scheme master; not the Nifty500 / BSE "Multicap ... Index Fund"s
+    (r"\bmulti\s*cap\b(?!.*\bindex\b)", "Multi Cap"),
     (r"\bmulti\s+asset\b", "Multi Asset"),
     (r"\bvalue\b", "Value"),
     # (r"\belss\b", "ELSS"),
@@ -1596,13 +1598,19 @@ FUND_CATEGORY_PATTERNS = [
     (r"\bbalanced\s+advantage\b", "Balanced Advantage"),
     # DSP and Parag Parikh's balanced advantage funds (BALANCED ADVANTAGE in the scheme master)
     (r"\bdynamic\s+asset\s+allocation\b", "Balanced Advantage"),
-    # (r"\baggressive\s+hybrid\b", "Aggressive Hybrid"),
+    # AGGRESSIVE HYBRID in the scheme master, also under its older names ("Equity Hybrid", "Hybrid Equity",
+    # ICICI "Equity & Debt"); not the "Aggressive Hybrid ... FOF" funds of funds
+    (r"\b(?:ag+ressive\s+hybrid|equity\s+hybrid|hybrid\s+equity|equity\s*(?:&|and)\s*debt)\b"
+     r"(?!.*\b(?:fof|fund\s+of\s+funds?)\b)", "Aggressive Hybrid"),
     (r"\bconservative\s+hybrid\b", "Conservative Hybrid"),
     (r"\bbalanced?\s+hybrid\b", "Balanced Hybrid"),
     # sectoral funds (SECTORAL ... in the scheme master)
     (r"\bfinancial\s+services?\b|\bbfsi\b", "Banking and Financial Services"),
     (r"\bhealth\s*care\b|\bpharma\b|\bhealth\s+(?:and|&)\s+wellness\b", "Healthcare"),
     (r"\btechnology\b|\bteck\b|\bdigital\s+(?:india|bharat)\b", "Technology"),
+    # THEMATIC ENERGY in the scheme master: "Energy Opportunities", DSP "Natural Resources and New Energy",
+    # Tata "Resources & Energy", Nippon India "Power & Infra"
+    (r"\benergy\b|\bnatural\s+resources\b|\bpower\s*(?:and|&)\s*infra", "Energy"),
     # (r"\bequity\s+savings\b", "Equity Savings"),
     # (r"\barbitrage\b", "Arbitrage"),
     # (r"\bliquid\b", "Liquid"),
